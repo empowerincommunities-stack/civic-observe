@@ -43,8 +43,14 @@ export function SignInPage() {
 
     try {
       await signInWithGoogle()
-    } catch {
-      setError('Google sign-in could not be completed. Please try again.')
+    } catch (error: unknown) {
+      const errorCode =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String(error.code)
+          : 'unknown'
+
+      console.error('Google sign-in failed:', errorCode)
+      setError(`Google sign-in failed (${errorCode}). Please try again.`)
     } finally {
       setBusy(false)
     }
