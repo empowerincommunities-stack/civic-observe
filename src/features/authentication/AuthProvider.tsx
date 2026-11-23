@@ -67,9 +67,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         )
 
         setStatus(hasActiveMembership ? 'ready' : 'pending')
-      } catch {
+      } catch (error: unknown) {
         if (!active) return
-        setError('We could not verify your organization access.')
+
+        const errorCode =
+          typeof error === 'object' && error !== null && 'code' in error
+            ? String(error.code)
+            : 'unknown'
+
+        console.error('Organization access verification failed:', errorCode)
+        setError(`We could not verify your organization access (${errorCode}).`)
         setStatus('error')
       }
     })
