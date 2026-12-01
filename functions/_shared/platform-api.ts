@@ -176,9 +176,9 @@ export async function getPlatformOverview(request: Request, env: PlatformEnviron
     };
     const [organizations, activeOrganizations, userProfiles, platformAuditEvents, recentActivity] = await Promise.all([
       aggregateCount(projectId, idToken, 'organizations'),
-      aggregateCount(env.FIREBASE_PROJECT_ID, idToken, 'organizations', activeFilter),
-      aggregateCount(env.FIREBASE_PROJECT_ID, idToken, 'users'),
-      aggregateCount(env.FIREBASE_PROJECT_ID, idToken, 'platformAuditLogs'),
+      aggregateCount(projectId, idToken, 'organizations', activeFilter),
+      aggregateCount(projectId, idToken, 'users'),
+      aggregateCount(projectId, idToken, 'platformAuditLogs'),
       recentAudit(projectId, idToken),
     ]);
     return json({
@@ -198,8 +198,11 @@ export async function getPlatformOverview(request: Request, env: PlatformEnviron
 }
 
 export function platformOptions(request: Request, env: PlatformEnvironment): Response {
-  const origin = request.headers.get('origin') || new URL(request.url).origin;
-  if (env.APP_ORIGIN && origin !== env.APP_ORIGIN) return json({ error: 'Origin not allowed.' }, 403);
+  const requestOrigin = new URL(request.url).origin;
+  const origin = request.headers.get('origin') || requestOrigin;
+  if ((env.APP_ORIGIN && origin !== env.APP_ORIGIN) || (!env.APP_ORIGIN && origin !== requestOrigin)) {
+    return json({ error: 'Origin not allowed.' }, 403);
+  }
   return new Response(null, {
     status: 204,
     headers: {
