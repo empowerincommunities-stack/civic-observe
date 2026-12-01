@@ -40,14 +40,14 @@ const platformModules = [
     description: 'Register participating institutions, maintain organisation records and administer licences.',
     path: '/app/organizations',
     icon: Building2,
-    status: 'Next build module',
+    status: 'Live directory',
   },
   {
     title: 'Users & access',
     description: 'Manage platform identities, organisation administrators, invitations and role assignments.',
     path: '/app/users',
     icon: Users,
-    status: 'Next build module',
+    status: 'Live directory',
   },
   {
     title: 'Platform audit trail',
