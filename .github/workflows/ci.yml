@@ -1,6 +1,8 @@
 name: CIVIC OBSERVE CI
 
 on:
+  push:
+    branches: [feature/p0-secure-platform-auth]
   pull_request:
     branches: [main]
   workflow_dispatch:
