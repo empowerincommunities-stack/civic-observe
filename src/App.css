@@ -616,3 +616,20 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible {
   .forum-page .registry-filter select { flex: 1; max-width: 190px; }
   .forum-dialog .registry-form-grid { grid-template-columns: 1fr; }
 }
+
+
+/* Platform user directory */
+.platform-users-page .registry-heading { align-items: flex-start; }
+.platform-users-page .registry-filters { margin: 20px 0; }
+.platform-users-page .registry-search { max-width: 620px; }
+.platform-user-uid { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px !important; color: #8794a3 !important; }
+.platform-membership-list { display: grid; gap: 8px; min-width: 190px; }
+.platform-membership-item { display: grid; gap: 3px; }
+.platform-membership-item strong { color: #354b61; font-size: 12px; font-weight: 650; }
+.platform-membership-item span { color: #718096; font-size: 11px; }
+.platform-users-note { margin: 16px 0; color: #718096; font-size: 12px; line-height: 1.6; }
+@media (max-width: 680px) {
+  .platform-users-page .registry-heading { align-items: stretch; }
+  .platform-users-page .registry-heading > button { width: 100%; justify-content: center; }
+  .platform-users-page .registry-search { max-width: none; }
+}
