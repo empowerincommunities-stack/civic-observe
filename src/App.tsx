@@ -6,6 +6,7 @@ import { PlatformAdminRoute } from './features/authentication/PlatformAdminRoute
 import { SignInPage } from './features/authentication/SignInPage'
 import { DashboardPage } from './features/dashboard/DashboardPage'
 import { OrganizationRegistryPage } from './features/administration/OrganizationRegistryPage'
+import { ForumRegistryPage } from './features/forums/ForumRegistryPage'
 import './App.css'
 
 function PlaceholderPage({ title }: { title: string }) {
@@ -26,7 +27,7 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route path="/app" element={<AppLayout />}>
             <Route index element={<DashboardPage />} />
-            <Route path="forums" element={<PlaceholderPage title="Forums" />} />
+            <Route path="forums" element={<ForumRegistryPage />} />
             <Route path="assignments" element={<PlaceholderPage title="Assignments" />} />
             <Route path="observations" element={<PlaceholderPage title="Observations" />} />
             <Route path="reviews" element={<PlaceholderPage title="Reviews" />} />
