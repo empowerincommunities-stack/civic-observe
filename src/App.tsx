@@ -6,6 +6,7 @@ import { PlatformAdminRoute } from './features/authentication/PlatformAdminRoute
 import { SignInPage } from './features/authentication/SignInPage'
 import { DashboardPage } from './features/dashboard/DashboardPage'
 import { OrganizationRegistryPage } from './features/administration/OrganizationRegistryPage'
+import { PlatformUsersPage } from './features/administration/PlatformUsersPage'
 import { ForumRegistryPage } from './features/forums/ForumRegistryPage'
 import './App.css'
 
@@ -35,7 +36,7 @@ export default function App() {
             <Route path="settings" element={<PlaceholderPage title="Settings" />} />
             <Route element={<PlatformAdminRoute />}>
               <Route path="organizations" element={<OrganizationRegistryPage />} />
-              <Route path="users" element={<PlaceholderPage title="Users & access" />} />
+              <Route path="users" element={<PlatformUsersPage />} />
               <Route path="audit" element={<PlaceholderPage title="Platform audit trail" />} />
             </Route>
           </Route>
