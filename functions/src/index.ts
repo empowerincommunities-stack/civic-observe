@@ -9,6 +9,7 @@ import {
 import { defineSecret, defineString } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { z } from 'zod';
+import { getBootstrapLockAction } from './bootstrapPolicy.js';
 
 initializeApp();
 
@@ -436,18 +437,37 @@ export const bootstrapFirstPlatformAdmin = onCall(
     try {
       await db.runTransaction(async (transaction) => {
         const lock = await transaction.get(lockRef);
-        if (lock.exists && lock.get('uid') !== administrator.uid) {
+        let lockAction: 'create' | 'resume';
+        try {
+          lockAction = getBootstrapLockAction(
+            lock.exists
+              ? {
+                uid: lock.get('uid'),
+                status: lock.get('status'),
+              }
+              : null,
+            administrator.uid,
+          );
+        } catch {
           throw new HttpsError(
             'already-exists',
-            'The first platform administrator has already been provisioned.',
+            'The first platform administrator has already been provisioned or the bootstrap lock requires review.',
           );
         }
 
-        if (!lock.exists) {
+        if (lockAction === 'create') {
           transaction.create(lockRef, {
             uid: administrator.uid,
             email: configuredEmail,
+            status: 'provisioning',
             createdAt: FieldValue.serverTimestamp(),
+          });
+        } else {
+          // Older in-progress locks had no status field. Upgrade them safely
+          // so a successful activation can be permanently marked completed.
+          transaction.update(lockRef, {
+            status: 'provisioning',
+            lastAttemptAt: FieldValue.serverTimestamp(),
           });
         }
       });
@@ -493,6 +513,14 @@ export const bootstrapFirstPlatformAdmin = onCall(
             createdAt: FieldValue.serverTimestamp(),
           });
         }
+
+        // Finalise the lock atomically with profile and audit provisioning.
+        // If this transaction fails, the lock remains "provisioning" and the
+        // nominated account can safely retry; after success, retries are denied.
+        transaction.update(lockRef, {
+          status: 'completed',
+          completedAt: FieldValue.serverTimestamp(),
+        });
       });
 
       return { success: true, platformSuperAdmin: true };

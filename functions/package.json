@@ -8,7 +8,8 @@
   "scripts": {
     "build": "tsc",
     "lint": "npm --prefix .. run lint",
-    "clean": "rm -rf lib"
+    "clean": "rm -rf lib",
+    "test": "npm run build && node --test test/*.test.mjs"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",
