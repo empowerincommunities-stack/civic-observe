@@ -352,6 +352,68 @@ export const createOrganization = onCall(
 );
 
 /**
+ * Returns live, read-only platform metrics for an authenticated Super Admin.
+ * All reads use the Admin SDK and are guarded by the server-verified custom claim.
+ */
+export const getPlatformOverview = onCall(
+  { region: REGION },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError('unauthenticated', 'Sign in before accessing platform metrics.');
+    }
+
+    if (request.auth.token.platformSuperAdmin !== true) {
+      throw new HttpsError('permission-denied', 'Platform administrator access is required.');
+    }
+
+    try {
+      const [
+        organizations,
+        activeOrganizations,
+        userProfiles,
+        platformAuditEvents,
+        recentAudit,
+      ] = await Promise.all([
+        db.collection('organizations').count().get(),
+        db.collection('organizations').where('status', '==', 'active').count().get(),
+        db.collection('users').count().get(),
+        db.collection('platformAuditLogs').count().get(),
+        db.collection('platformAuditLogs')
+          .orderBy('createdAt', 'desc')
+          .limit(8)
+          .get(),
+      ]);
+
+      return {
+        generatedAt: new Date().toISOString(),
+        metrics: {
+          organizations: organizations.data().count,
+          activeOrganizations: activeOrganizations.data().count,
+          userProfiles: userProfiles.data().count,
+          platformAuditEvents: platformAuditEvents.data().count,
+        },
+        recentActivity: recentAudit.docs.map((document) => {
+          const data = document.data();
+          const createdAt = data.createdAt;
+          return {
+            id: document.id,
+            action: typeof data.action === 'string' ? data.action : 'platform.activity',
+            entityType: typeof data.entityType === 'string' ? data.entityType : 'platform',
+            summary: typeof data.summary === 'string' ? data.summary : 'Platform activity recorded.',
+            createdAt: createdAt instanceof Timestamp
+              ? createdAt.toDate().toISOString()
+              : null,
+          };
+        }),
+      };
+    } catch {
+      console.error('Platform overview query failed.');
+      throw new HttpsError('internal', 'Platform overview data is temporarily unavailable.');
+    }
+  },
+);
+
+/**
  * Authenticated backend connectivity check.
  */
 export const backendHealthCheck = onCall(
