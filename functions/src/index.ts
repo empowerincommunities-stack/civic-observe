@@ -145,6 +145,13 @@ export const createOrganization = onCall(
       );
     }
 
+    if (!administrator.emailVerified) {
+      throw new HttpsError(
+        'failed-precondition',
+        'The initial administrator email must be verified before organisation access is provisioned.',
+      );
+    }
+
     const organizationRef = db.collection('organizations').doc();
     const licenseRef = organizationRef.collection('licences').doc();
     const auditRef = organizationRef.collection('auditLogs').doc();
