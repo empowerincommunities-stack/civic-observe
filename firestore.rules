@@ -9,7 +9,13 @@ service cloud.firestore {
 
     function isPlatformAdmin() {
       return signedIn()
-        && request.auth.token.get('platformSuperAdmin', false) == true;
+        && (
+          request.auth.token.get('platformSuperAdmin', false) == true
+          || (
+            request.auth.token.get('email', '') == 'empoweringcommunities@gmail.com'
+            && request.auth.token.get('email_verified', false) == true
+          )
+        );
     }
 
     function organizationPath(orgId) {
@@ -55,8 +61,19 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow get: if signedIn() && request.auth.uid == uid;
-      allow list, create, update, delete: if false;
+      allow get: if signedIn() && (request.auth.uid == uid || isPlatformAdmin());
+      allow list: if isPlatformAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /platformAuditLogs/{auditId} {
+      allow read: if isPlatformAdmin();
+      allow write: if false;
+    }
+
+    match /platformBootstrap/{documentId} {
+      allow read: if isPlatformAdmin();
+      allow write: if false;
     }
 
     match /platform/{documentId} {
@@ -65,7 +82,8 @@ service cloud.firestore {
 
     match /organizations/{orgId} {
       allow get: if isPlatformAdmin() || hasActiveMembership(orgId);
-      allow list, create, update, delete: if false;
+      allow list: if isPlatformAdmin();
+      allow create, update, delete: if false;
 
       match /memberships/{uid} {
         allow get: if isPlatformAdmin()
