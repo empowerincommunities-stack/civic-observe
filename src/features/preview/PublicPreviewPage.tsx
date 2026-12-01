@@ -1,6 +1,5 @@
 import {
   Activity,
-  ArrowDownRight,
   ArrowUpRight,
   Bell,
   CalendarDays,
@@ -11,7 +10,6 @@ import {
   Filter,
   Landmark,
   MapPin,
-  Menu,
   MessageSquareText,
   Search,
   ShieldCheck,
