@@ -11,16 +11,17 @@ export const onRequestGet = ({ request, env }: PagesContext): Response => {
     return Response.json({ error: 'Origin not allowed.' }, { status: 403 });
   }
 
-  let serviceAccountJsonValid = false;
-  try {
-    const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON || '') as {
-      client_email?: string;
-      private_key?: string;
-    };
-    serviceAccountJsonValid = Boolean(account.client_email && account.private_key);
-  } catch {
-    serviceAccountJsonValid = false;
-  }
+  const serviceAccountJsonValid = (() => {
+    try {
+      const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON || '') as {
+        client_email?: string;
+        private_key?: string;
+      };
+      return Boolean(account.client_email && account.private_key);
+    } catch {
+      return false;
+    }
+  })();
 
   return Response.json({
     service: 'CIVIC OBSERVE platform API',
