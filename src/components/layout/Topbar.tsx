@@ -17,7 +17,7 @@ const pageTitles: Record<string, string> = {
 }
 
 export function Topbar({ onMenuToggle }: TopbarProps) {
-  const { user, membership, signOut } = useAuth()
+  const { user, membership, status, signOut } = useAuth()
   const location = useLocation()
 
   const displayName =
@@ -48,7 +48,7 @@ export function Topbar({ onMenuToggle }: TopbarProps) {
 
       <div className="topbar-actions">
         <span className="organization-label">
-          {membership?.organizationName ?? 'Organization'}
+          {status === 'platform_admin' ? 'Platform Operations' : membership?.organizationName ?? 'Organization'}
         </span>
 
         <button
@@ -69,7 +69,7 @@ export function Topbar({ onMenuToggle }: TopbarProps) {
           <div className="account-copy">
             <strong>{displayName}</strong>
             <span>
-              {membership?.role?.replaceAll('_', ' ') ?? 'Member'}
+              {status === 'platform_admin' ? 'Platform Super Admin' : membership?.role?.replaceAll('_', ' ') ?? 'Member'}
             </span>
           </div>
 
