@@ -20,7 +20,6 @@ export interface AuthContextValue {
   error: string | null
   signInWithEmail: (email: string, password: string) => Promise<void>
   signInWithGoogle: () => Promise<void>
-  bootstrapPlatformAdmin: (bootstrapToken: string) => Promise<void>
   signOut: () => Promise<void>
 }
 
