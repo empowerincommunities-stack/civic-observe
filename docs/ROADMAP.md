@@ -11,7 +11,7 @@
 | First Platform Super Admin | Implemented in code; live activation blocked pending backend configuration/deployment | Nominated verified account receives claim; profile and bootstrap audit event exist; repeated/foreign activation is denied |
 | Platform dashboard | Implemented in code; access awaits first-admin activation | Shows live callable metrics only; no invented counts |
 | Organisation registry and licence creation | Implemented in code; backend deployment and end-to-end verification pending | Super Admin creates organisation, licence, initial admin membership and audit event transactionally |
-| Forum registry | Initial implementation in progress | Tenant-scoped create/list callables, role and licence checks, pagination, search and audit event; CI must pass |
+| Platform user directory | Read-only live directory implemented in code; backend deployment and CI verification pending | Super Admin-only paginated user profile and organisation membership view; no credential or custom-claim data exposed |\n| Platform audit trail | Read-only live directory implemented in code; backend deployment and CI verification pending | Super Admin-only paginated platform audit events; organisation audit logs remain separate |\n| Forum registry | Initial implementation in progress | Tenant-scoped create/list callables, role and licence checks, pagination, search and audit event; CI must pass |
 | Observer assignments | Not started | Coordinator assigns lead/field observers to a forum; only assigned users can access field work |
 | Field observation capture | Not started | Mobile-first F1a/F1b/F2/F3 workflows with validated records, evidence references and audit history |
 | Review and quality assurance | Not started | Review, return-for-correction, approval and immutable correction history |
@@ -26,7 +26,7 @@
 1. Complete the first nominated Platform Super Admin bootstrap.
 2. Verify the custom claim, platform profile and immutable bootstrap audit record.
 3. Verify platform overview, organisation registry and licence creation against the live backend.
-4. Implement platform user/access management and organisation administrator onboarding.
+4. Implement platform user/access management and organisation administrator onboarding. Read-only user and platform audit directories are now implemented; audited membership provisioning remains outstanding.
 5. Confirm the platform administrator can operate without an organisation membership.
 
 **Exit gate:** first administrator can sign in repeatedly and reach the live Platform Control Centre; a second or non-nominated account cannot bootstrap or access platform controls.
@@ -83,6 +83,6 @@
 
 1. Finish and verify the Super Admin bootstrap recovery path.
 2. Establish a supported backend deployment/configuration route for the current Firebase project.
-3. Complete IPF organisation administrator provisioning and test the full onboarding path.
+3. Add audited organisation membership provisioning and IPF organisation administrator onboarding; the current registration path requires the initial administrator to already have a Firebase account.
 4. Finish forum registry CI and tenant-isolation tests.
 5. Build observer assignments, then the field observation capture workflow.
