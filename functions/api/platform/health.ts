@@ -11,27 +11,14 @@ export const onRequestGet = ({ request, env }: PagesContext): Response => {
     return Response.json({ error: 'Origin not allowed.' }, { status: 403 });
   }
 
-  const serviceAccountJsonValid = (() => {
-    try {
-      const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON || '') as {
-        client_email?: string;
-        private_key?: string;
-      };
-      return Boolean(account.client_email && account.private_key);
-    } catch {
-      return false;
-    }
-  })();
-
   return Response.json({
     service: 'CIVIC OBSERVE platform API',
     status: 'configuration-check',
     configuration: {
       firebaseProjectId: Boolean(env.FIREBASE_PROJECT_ID),
-      serviceAccountJsonValid,
       nominatedAdminEmail: Boolean(env.PLATFORM_ADMIN_BOOTSTRAP_EMAIL),
-      bootstrapSecret: Boolean(env.PLATFORM_ADMIN_BOOTSTRAP_TOKEN && env.PLATFORM_ADMIN_BOOTSTRAP_TOKEN.length >= 32),
       appOrigin: Boolean(env.APP_ORIGIN),
+      firebaseServiceAccountKeyRequired: false,
     },
     checkedAt: new Date().toISOString(),
   }, {
