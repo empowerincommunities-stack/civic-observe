@@ -196,9 +196,11 @@ export function SignInPage() {
 
 export function AccessPendingPage() {
   const { status, error, signOut, user } = useAuth()
-  const isPlatformSetupIssue = user?.email?.toLowerCase() === 'empoweringcommunities@gmail.com'
-    && user.emailVerified
-    && status !== 'platform_admin'
+  const isPlatformSetupIssue = Boolean(
+    user?.emailVerified
+      && user.email?.toLowerCase() === 'empoweringcommunities@gmail.com'
+      && status !== 'platform_admin',
+  )
 
   return (
     <main className="pending-page">
