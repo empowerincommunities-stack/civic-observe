@@ -125,7 +125,10 @@ export function PlatformAdminDashboard() {
         const result = await getOverview()
         if (active) setOverview(result.data)
       } catch {
-        if (active) setLoadError(true)
+        if (active) {
+          setOverview(null)
+          setLoadError(true)
+        }
       } finally {
         if (active) setLoading(false)
       }
