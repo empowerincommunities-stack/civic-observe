@@ -703,7 +703,7 @@ export const bootstrapFirstPlatformAdmin = onCall(
     try {
       await db.runTransaction(async (transaction) => {
         const lock = await transaction.get(lockRef);
-        let lockAction: 'create' | 'resume';
+        let lockAction: 'create' | 'resume' | 'repair-claim';
         try {
           lockAction = getBootstrapLockAction(
             lock.exists
@@ -713,6 +713,7 @@ export const bootstrapFirstPlatformAdmin = onCall(
               }
               : null,
             administrator.uid,
+            administrator.customClaims?.platformSuperAdmin === true,
           );
         } catch {
           throw new HttpsError(
@@ -728,7 +729,7 @@ export const bootstrapFirstPlatformAdmin = onCall(
             status: 'provisioning',
             createdAt: FieldValue.serverTimestamp(),
           });
-        } else {
+        } else if (lockAction === 'resume') {
           // Older in-progress locks had no status field. Upgrade them safely
           // so a successful activation can be permanently marked completed.
           transaction.update(lockRef, {
@@ -736,6 +737,8 @@ export const bootstrapFirstPlatformAdmin = onCall(
             lastAttemptAt: FieldValue.serverTimestamp(),
           });
         }
+        // A completed lock with a missing claim is a narrowly scoped recovery
+        // path for the same nominated UID; do not reopen the completed lock.
       });
 
       // Preserve unrelated claims; only trusted backend code sets this claim.
