@@ -1,5 +1,7 @@
 import {
   Activity,
+  Building2,
+  ScrollText,
   ClipboardCheck,
   ClipboardList,
   FileBarChart,
@@ -11,7 +13,6 @@ import {
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../../features/authentication/useAuth'
-import { Building2, Users, ScrollText } from 'lucide-react'
 
 interface SidebarProps {
   mobileOpen: boolean
