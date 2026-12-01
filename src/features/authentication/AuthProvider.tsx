@@ -69,9 +69,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       try {
         const idToken = await firebaseUser.getIdToken()
-        const [tokenResult, profileSnapshot, platformAccess] = await Promise.all([
+        const [tokenResult, platformAccess] = await Promise.all([
           getIdTokenResult(firebaseUser),
-          getDoc(doc(firestore, 'users', firebaseUser.uid)),
           fetch('/api/platform/access', {
             headers: { authorization: `Bearer ${idToken}` },
           }).then(async (response) => response.ok
@@ -85,6 +84,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const platformSuperAdmin =
           tokenResult.claims.platformSuperAdmin === true
           || platformAccess.platformAdmin === true
+
+        // Platform authority is independent of tenant provisioning. Resolve it
+        // before reading the organisation profile so Firestore profile rules or
+        // a missing membership cannot block the nominated platform owner.
+        if (platformSuperAdmin) {
+          setProfile(null)
+          setStatus('platform_admin')
+          return
+        }
+
+        const profileSnapshot = await getDoc(doc(firestore, 'users', firebaseUser.uid))
+        if (!active || requestVersion !== authStateVersion) return
+
         const userProfile = profileSnapshot.exists()
           ? profileSnapshot.data() as UserProfile
           : null
@@ -96,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ) ?? false
 
         setStatus(resolveAuthStatus({
-          platformSuperAdmin,
+          platformSuperAdmin: false,
           profileExists: profileSnapshot.exists(),
           hasActiveMembership,
         }))
