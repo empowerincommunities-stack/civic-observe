@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
 import {
   Activity,
   AlertCircle,
@@ -178,8 +178,6 @@ export function SignInPage() {
               {busy ? 'Signing in...' : 'Sign in securely'}
             </button>
           </form>
-
-          <p className="preview-entry-link"><Link to="/preview">Explore the public dashboard preview <span>→</span></Link></p>
 
           <p className="auth-security">
             <LockKeyhole size={14} />
