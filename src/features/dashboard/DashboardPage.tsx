@@ -23,8 +23,6 @@ interface DashboardCounts {
 
 export function DashboardPage() {
   const { membership, profile, status } = useAuth()
-
-  if (status === 'platform_admin') return <PlatformAdminDashboard />
   const [counts, setCounts] = useState<DashboardCounts | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -69,6 +67,8 @@ export function DashboardPage() {
       active = false
     }
   }, [membership?.organizationDocId])
+
+  if (status === 'platform_admin') return <PlatformAdminDashboard />
 
   const firstName =
     profile?.displayName?.split(' ')[0] || 'there'
