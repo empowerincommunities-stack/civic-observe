@@ -12,7 +12,7 @@ export function AppLayout() {
 
   useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') closeNavigation()
+      if (event.key === 'Escape') setOpenedOnPath(null)
     }
 
     window.addEventListener('keydown', handleEscape)
