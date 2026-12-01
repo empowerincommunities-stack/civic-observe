@@ -559,6 +559,62 @@ export const listPlatformUsers = onCall({ region: REGION }, async (request) => {
   }
 });
 
+
+/** Read-only, paginated platform-level audit events for the Super Admin. */
+export const listPlatformAuditEvents = onCall({ region: REGION }, async (request) => {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'Sign in before viewing platform audit events.');
+  }
+  if (!hasPlatformSuperAdminClaim(request.auth.token)) {
+    throw new HttpsError('permission-denied', 'Platform administrator access is required.');
+  }
+
+  const requestedPageSize = Number(request.data?.pageSize);
+  const pageSize = Number.isInteger(requestedPageSize)
+    ? Math.min(Math.max(requestedPageSize, 1), 100)
+    : 50;
+  const cursor = typeof request.data?.cursor === 'string' ? request.data.cursor : null;
+
+  try {
+    let query = db.collection('platformAuditLogs')
+      .orderBy('createdAt', 'desc')
+      .limit(pageSize);
+    if (cursor) {
+      const cursorSnapshot = await db.collection('platformAuditLogs').doc(cursor).get();
+      if (!cursorSnapshot.exists) {
+        throw new HttpsError('invalid-argument', 'The audit page cursor is invalid.');
+      }
+      query = query.startAfter(cursorSnapshot);
+    }
+
+    const snapshot = await query.get();
+    return {
+      events: snapshot.docs.map((document) => {
+        const data = document.data();
+        const createdAt = data.createdAt;
+        return {
+          id: document.id,
+          actorUid: typeof data.actorUid === 'string' ? data.actorUid : '',
+          actorEmail: typeof data.actorEmail === 'string' ? data.actorEmail : '',
+          action: typeof data.action === 'string' ? data.action : 'platform.activity',
+          entityType: typeof data.entityType === 'string' ? data.entityType : 'platform',
+          entityId: typeof data.entityId === 'string' ? data.entityId : '',
+          summary: typeof data.summary === 'string' ? data.summary : 'Platform activity recorded.',
+          createdAt: createdAt instanceof Timestamp ? createdAt.toDate().toISOString() : null,
+        };
+      }),
+      nextCursor: snapshot.size === pageSize
+        ? snapshot.docs[snapshot.docs.length - 1]?.id ?? null
+        : null,
+      generatedAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    console.error('Platform audit directory query failed.');
+    throw new HttpsError('internal', 'The platform audit directory is temporarily unavailable.');
+  }
+});
+
 const forumCreateSchema = z.object({
   title: z.string().trim().min(3).max(180),
   publicBody: z.string().trim().min(2).max(180),
