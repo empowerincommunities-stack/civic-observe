@@ -284,7 +284,7 @@ export function OrganizationRegistryPage() {
         </div>
       </section>
 
-      {registrationOpen && <OrganizationRegistrationDialog onClose={() => setRegistrationOpen(false)} onCreated={(organizationId) => { setRegistrationOpen(false); setSuccessMessage(`Organisation ${organizationId} was registered successfully.`); setRefreshKey((value) => value + 1) }} />}
+      {registrationOpen && <OrganizationRegistrationDialog onClose={() => setRegistrationOpen(false)} onCreated={(organizationId) => { setRegistrationOpen(false); setCursorStack([]); setSuccessMessage(`Organisation ${organizationId} was registered successfully.`); setRefreshKey((value) => value + 1) }} />}
 
       <footer className="dashboard-footer">
         CIVIC OBSERVE · Organisation records are retrieved from the secured platform directory.
