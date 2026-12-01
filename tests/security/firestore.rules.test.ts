@@ -315,6 +315,42 @@ describe('CIVIC OBSERVE Firestore tenant security', () => {
     }));
   });
 
+  it('blocks organisation members from writing audit events directly', async () => {
+    const db = testEnv.authenticatedContext('admin-1').firestore();
+
+    await assertFails(
+      setDoc(doc(db, 'organizations/org-a/auditLogs/forged-event'), {
+        actorUid: 'admin-1',
+        action: 'organization.membership_assigned',
+      }),
+    );
+  });
+
+  it('blocks platform administrators from writing membership records through the browser', async () => {
+    const db = testEnv.authenticatedContext('platform-admin', {
+      platformSuperAdmin: true,
+    }).firestore();
+
+    await assertFails(
+      setDoc(doc(db, 'organizations/org-a/memberships/new-user'), {
+        uid: 'new-user',
+        status: 'active',
+        role: 'organization_admin',
+      }),
+    );
+  });
+
+  it('blocks ordinary users from writing platform audit events', async () => {
+    const db = testEnv.authenticatedContext('ordinary-user').firestore();
+
+    await assertFails(
+      setDoc(doc(db, 'platformAuditLogs/forged-event'), {
+        actorUid: 'ordinary-user',
+        action: 'platform.first_admin_bootstrapped',
+      }),
+    );
+  });
+
   it('blocks unauthorised collection listing', async () => {
     const db = testEnv.unauthenticatedContext().firestore();
 
