@@ -12,9 +12,7 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react'
-import { httpsCallable } from 'firebase/functions'
 import { Link } from 'react-router-dom'
-import { functions } from '../../lib/firebase/client'
 import { useAuth } from '../authentication/useAuth'
 
 interface PlatformOverviewResponse {
@@ -106,24 +104,18 @@ export function PlatformAdminDashboard() {
     let active = true
 
     async function refresh() {
-      if (!functions) {
-        if (active) {
-          setLoadError(true)
-          setLoading(false)
-        }
-        return
-      }
-
       setLoading(true)
       setLoadError(false)
 
       try {
-        const getOverview = httpsCallable<void, PlatformOverviewResponse>(
-          functions,
-          'getPlatformOverview',
-        )
-        const result = await getOverview()
-        if (active) setOverview(result.data)
+        if (!user) throw new Error('Administrator session is unavailable.')
+        const idToken = await user.getIdToken()
+        const response = await fetch('/api/platform/overview', {
+          headers: { authorization: `Bearer ${idToken}` },
+        })
+        if (!response.ok) throw new Error('Platform overview request failed.')
+        const result = await response.json() as PlatformOverviewResponse
+        if (active) setOverview(result)
       } catch {
         if (active) {
           setOverview(null)
@@ -138,7 +130,7 @@ export function PlatformAdminDashboard() {
     return () => {
       active = false
     }
-  }, [refreshKey])
+  }, [refreshKey, user])
 
   const displayName =
     profile?.displayName ||
