@@ -274,6 +274,35 @@ describe('CIVIC OBSERVE Firestore tenant security', () => {
     );
   });
 
+  it('allows the verified owner-nominated email to read platform records without a custom claim or organisation membership', async () => {
+    const db = testEnv.authenticatedContext('owner-admin', {
+      email: 'empoweringcommunities@gmail.com',
+      email_verified: true,
+    }).firestore();
+
+    await assertSucceeds(getDoc(doc(db, 'platform/platformSettings')));
+  });
+
+  it('allows the verified owner-nominated email to list platform overview collections', async () => {
+    const db = testEnv.authenticatedContext('owner-admin', {
+      email: 'empoweringcommunities@gmail.com',
+      email_verified: true,
+    }).firestore();
+
+    await assertSucceeds(getDocs(collection(db, 'organizations')));
+    await assertSucceeds(getDocs(collection(db, 'users')));
+    await assertSucceeds(getDocs(collection(db, 'platformAuditLogs')));
+  });
+
+  it('does not grant platform access to an unverified owner email', async () => {
+    const db = testEnv.authenticatedContext('unverified-owner', {
+      email: 'empoweringcommunities@gmail.com',
+      email_verified: false,
+    }).firestore();
+
+    await assertFails(getDoc(doc(db, 'platform/platformSettings')));
+  });
+
   it('allows a platform administrator without organisation membership to read platform records', async () => {
     const db = testEnv.authenticatedContext('platform-admin', {
       platformSuperAdmin: true,
