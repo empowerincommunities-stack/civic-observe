@@ -73,7 +73,7 @@ const readinessItems = [
   },
   {
     title: 'Platform administrator access',
-    description: 'Server-issued custom claim and one-time bootstrap flow are implemented; live activation requires the callable backend to be deployed and configured.',
+    description: 'Server-issued custom claim and one-time bootstrap flow are implemented through the Cloudflare zero-Blaze platform API; encrypted service credentials must be configured before activation.',
     state: 'Backend activation pending',
     tone: 'pending',
     icon: LockKeyhole,
