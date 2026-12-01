@@ -7,19 +7,31 @@ import {
 } from 'react'
 import {
   GoogleAuthProvider,
-  onAuthStateChanged,
+  getIdTokenResult,
+  getRedirectResult,
+  onIdTokenChanged,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut as firebaseSignOut,
 } from 'firebase/auth'
+import { httpsCallable } from 'firebase/functions'
 import { doc, getDoc } from 'firebase/firestore'
-import { auth, db, firebaseConfigured } from '../../lib/firebase/client'
+import { auth, db, firebaseConfigured, functions } from '../../lib/firebase/client'
 import type { OrganizationMembership, UserProfile } from '../../types/auth'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './AuthContext'
+import { resolveAuthStatus } from './authState'
+
+function firebaseErrorCode(error: unknown): string {
+  return typeof error === 'object' && error !== null && 'code' in error
+    ? String(error.code)
+    : 'unknown'
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const firebaseAuth = auth
   const firestore = db
+  const cloudFunctions = functions
 
   const [user, setUser] = useState<AuthContextValue['user']>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
@@ -32,8 +44,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!firebaseAuth || !firestore) return
 
     let active = true
+    let authStateVersion = 0
 
-    const unsubscribe = onAuthStateChanged(firebaseAuth, async (firebaseUser) => {
+    // Resolve errors from a previous redirect-based Google sign-in.
+    void getRedirectResult(firebaseAuth).catch((redirectError: unknown) => {
+      if (!active) return
+      const code = firebaseErrorCode(redirectError)
+      console.error('Google redirect sign-in failed:', code)
+      setError(`Google sign-in could not be completed (${code}).`)
+    })
+
+    const unsubscribe = onIdTokenChanged(firebaseAuth, async (firebaseUser) => {
+      const requestVersion = ++authStateVersion
       if (!active) return
 
       setUser(firebaseUser)
@@ -48,35 +70,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStatus('loading')
 
       try {
-        const profileSnapshot = await getDoc(
-          doc(firestore!, 'users', firebaseUser.uid),
-        )
+        const [tokenResult, profileSnapshot] = await Promise.all([
+          getIdTokenResult(firebaseUser),
+          getDoc(doc(firestore, 'users', firebaseUser.uid)),
+        ])
 
-        if (!active) return
+        if (!active || requestVersion !== authStateVersion) return
 
-        if (!profileSnapshot.exists()) {
-          setStatus('no_profile')
-          return
-        }
+        const platformSuperAdmin =
+          tokenResult.claims.platformSuperAdmin === true
+        const userProfile = profileSnapshot.exists()
+          ? profileSnapshot.data() as UserProfile
+          : null
 
-        const userProfile = profileSnapshot.data() as UserProfile
         setProfile(userProfile)
 
-        const hasActiveMembership = userProfile.memberships?.some(
+        const hasActiveMembership = userProfile?.memberships?.some(
           (membership) => membership.status === 'active',
-        )
+        ) ?? false
 
-        setStatus(hasActiveMembership ? 'ready' : 'pending')
-      } catch (error: unknown) {
-        if (!active) return
+        setStatus(resolveAuthStatus({
+          platformSuperAdmin,
+          profileExists: profileSnapshot.exists(),
+          hasActiveMembership,
+        }))
+      } catch (verificationError: unknown) {
+        if (!active || requestVersion !== authStateVersion) return
 
-        const errorCode =
-          typeof error === 'object' && error !== null && 'code' in error
-            ? String(error.code)
-            : 'unknown'
-
-        console.error('Organization access verification failed:', errorCode)
-        setError(`We could not verify your organization access (${errorCode}).`)
+        const code = firebaseErrorCode(verificationError)
+        console.error('Access verification failed:', code)
+        setError(`We could not verify your access (${code}).`)
         setStatus('error')
       }
     })
@@ -102,8 +125,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error('Firebase Authentication is not configured.')
     }
 
-    await signInWithPopup(firebaseAuth, new GoogleAuthProvider())
+    const provider = new GoogleAuthProvider()
+    provider.setCustomParameters({ prompt: 'select_account' })
+
+    try {
+      await signInWithPopup(firebaseAuth, provider)
+    } catch (error: unknown) {
+      const code = firebaseErrorCode(error)
+      const redirectFallbackCodes = new Set([
+        'auth/popup-blocked',
+        'auth/operation-not-supported-in-this-environment',
+        'auth/web-storage-unsupported',
+      ])
+
+      if (!redirectFallbackCodes.has(code)) throw error
+
+      await signInWithRedirect(firebaseAuth, provider)
+    }
   }, [firebaseAuth])
+
+  const bootstrapPlatformAdmin = useCallback(
+    async (bootstrapToken: string) => {
+      if (!firebaseAuth?.currentUser || !cloudFunctions) {
+        throw new Error('Sign in before activating platform administrator access.')
+      }
+
+      const bootstrap = httpsCallable<
+        { bootstrapToken: string },
+        { success: boolean; platformSuperAdmin: boolean }
+      >(cloudFunctions, 'bootstrapFirstPlatformAdmin')
+
+      await bootstrap({ bootstrapToken })
+      await firebaseAuth.currentUser.getIdToken(true)
+    },
+    [firebaseAuth, cloudFunctions],
+  )
 
   const signOut = useCallback(async () => {
     if (!firebaseAuth) return
@@ -127,6 +183,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       error,
       signInWithEmail,
       signInWithGoogle,
+      bootstrapPlatformAdmin,
       signOut,
     }),
     [
@@ -137,6 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       error,
       signInWithEmail,
       signInWithGoogle,
+      bootstrapPlatformAdmin,
       signOut,
     ],
   )
