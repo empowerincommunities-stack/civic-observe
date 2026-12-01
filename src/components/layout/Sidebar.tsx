@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../../features/authentication/useAuth'
+import { Building2, Users, ScrollText } from 'lucide-react'
 
 interface SidebarProps {
   mobileOpen: boolean
@@ -28,9 +29,9 @@ const organizationNavigation = [
 
 const platformNavigation = [
   { label: 'Platform overview', path: '/app', icon: LayoutDashboard, end: true },
-  { label: 'Organisations', path: '/app/organizations', icon: MapPinned },
+  { label: 'Organisations', path: '/app/organizations', icon: Building2 },
   { label: 'Users & access', path: '/app/users', icon: ClipboardList },
-  { label: 'Audit trail', path: '/app/audit', icon: ShieldCheck },
+  { label: 'Audit trail', path: '/app/audit', icon: ScrollText },
 ]
 
 export function Sidebar({ mobileOpen, onNavigate }: SidebarProps) {
