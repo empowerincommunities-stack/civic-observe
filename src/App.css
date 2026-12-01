@@ -591,3 +591,28 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible {
 }
 
 
+
+
+/* Organisation forum registry */
+.forum-page .registry-heading { align-items: flex-start; }
+.forum-page .registry-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 22px 0; }
+.forum-page .registry-search { flex: 1 1 280px; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 13px; min-height: 44px; border: 1px solid var(--border, #dce3eb); border-radius: 9px; background: #fff; color: #68778a; }
+.forum-page .registry-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: #18283c; font: inherit; }
+.forum-page .registry-filter { display: flex; align-items: center; gap: 8px; color: #64748b; font-size: 13px; }
+.forum-page .registry-filter select { min-height: 42px; border: 1px solid #dce3eb; border-radius: 8px; padding: 0 10px; background: #fff; color: #18283c; }
+.forum-title-cell { display: grid; gap: 5px; min-width: 210px; }
+.forum-title-cell strong { color: #18283c; font-size: 13px; }
+.forum-title-cell small, .forum-page .registry-table td small { color: #718096; font-size: 12px; margin-top: 4px; display: block; }
+.forum-date { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.forum-page .registry-success { display: flex; justify-content: space-between; align-items: center; margin: 14px 0; padding: 12px 14px; border: 1px solid #b7e2d2; border-radius: 9px; background: #effaf5; color: #17664b; font-size: 13px; }
+.forum-page .registry-success button { border: 0; background: transparent; color: inherit; font-size: 20px; cursor: pointer; }
+.forum-dialog { max-width: 760px; }
+.forum-dialog .registry-form-note { display: flex; align-items: flex-start; gap: 8px; }
+.forum-dialog .registry-form-note svg { flex: 0 0 auto; margin-top: 2px; }
+@media (max-width: 680px) {
+  .forum-page .registry-toolbar { align-items: stretch; }
+  .forum-page .registry-search { flex-basis: 100%; }
+  .forum-page .registry-filter { flex: 1; justify-content: space-between; }
+  .forum-page .registry-filter select { flex: 1; max-width: 190px; }
+  .forum-dialog .registry-form-grid { grid-template-columns: 1fr; }
+}
