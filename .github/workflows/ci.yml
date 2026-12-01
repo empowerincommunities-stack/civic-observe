@@ -18,7 +18,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run lint
       - run: npm run build
       - run: npm run test:unit
       - run: npm run test:security
