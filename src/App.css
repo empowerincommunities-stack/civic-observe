@@ -716,3 +716,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible {
   .preview-footer { flex-direction:column; line-height:1.5; }
 }
 @media(max-width:360px) { .preview-metric-foot { gap:4px; } .preview-metric-foot small { font-size:7px; } .preview-demo-notice { align-items:flex-start; } }
+
+.preview-entry-link { margin:20px 0 0; text-align:center; font-size:11px; }
+.preview-entry-link a { color:#16847b; font-weight:700; text-decoration:none; }
+.preview-entry-link a:hover { text-decoration:underline; }
+.preview-entry-link span { padding-left:4px; }
