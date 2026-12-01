@@ -633,3 +633,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible {
   .platform-users-page .registry-heading > button { width: 100%; justify-content: center; }
   .platform-users-page .registry-search { max-width: none; }
 }
+
+
+/* Platform audit trail */
+.platform-audit-page .registry-heading { align-items: flex-start; }
+.platform-audit-event { display: grid; gap: 4px; min-width: 190px; }
+.platform-audit-event strong { color: #354b61; font-size: 12px; }
+.platform-audit-event small { color: #718096; font-size: 11px; line-height: 1.5; }
+.platform-audit-page .registry-table td > strong { display: block; color: #354b61; font-size: 12px; }
+.platform-audit-page .registry-table td > small { display: block; margin-top: 4px; color: #718096; font-size: 10px; }
+@media (max-width: 680px) {
+  .platform-audit-page .registry-heading { align-items: stretch; }
+  .platform-audit-page .registry-heading > button { width: 100%; justify-content: center; }
+}
