@@ -538,3 +538,54 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible {
   .registry-summary-card > small { grid-column:1; }
   .registry-summary-card > svg { grid-column:2; grid-row:1 / span 3; position:static; }
 }
+
+
+/* Organisation registration workflow */
+.registry-heading-actions { display:flex; align-items:center; gap:9px; }
+.registry-primary-button,.registry-secondary-button {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  min-height:39px; padding:0 14px; border-radius:7px; font-size:10px; font-weight:700;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease;
+}
+.registry-primary-button { border:1px solid #176f70; color:#fff; background:linear-gradient(110deg,#176f70,#19867d); box-shadow:0 4px 10px #176f7020; }
+.registry-primary-button:hover:not(:disabled) { background:#145f62; transform:translateY(-1px); }
+.registry-secondary-button { border:1px solid #dfe6eb; color:#53677b; background:#fff; }
+.registry-secondary-button:hover:not(:disabled) { background:#f5f8fa; }
+.registry-primary-button:disabled,.registry-secondary-button:disabled { opacity:.6; cursor:not-allowed; }
+.registry-success { display:flex; align-items:center; gap:9px; padding:12px 14px; border:1px solid #cce8dc; border-radius:8px; color:#16765f; background:#eff9f4; font-size:11px; }
+.registry-success button { display:grid; place-items:center; margin-left:auto; border:0; background:transparent; color:inherit; }
+.registry-dialog-backdrop { position:fixed; z-index:100; inset:0; display:grid; place-items:center; padding:20px; background:#0c2035a8; backdrop-filter:blur(5px); }
+.registry-dialog { width:min(100%,760px); max-height:min(92vh,900px); max-height:min(92dvh,900px); display:flex; flex-direction:column; overflow:hidden; border:1px solid #ffffffa6; border-radius:13px; background:#fff; box-shadow:0 28px 90px #071a2c55; }
+.registry-dialog-header { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; padding:23px 25px 18px; border-bottom:1px solid #edf1f4; }
+.registry-dialog-header h2 { margin:7px 0 5px; color:var(--navy); font:750 21px Manrope,sans-serif; letter-spacing:-.035em; }
+.registry-dialog-header p { margin:0; color:#8290a0; font-size:10px; }
+.registry-dialog-close { width:34px; height:34px; flex:0 0 34px; display:grid; place-items:center; border:1px solid #e7edf1; border-radius:7px; color:#6d7e90; background:#fff; }
+.registry-dialog-close:hover { background:#f4f7f9; }
+.registry-form { min-height:0; overflow-y:auto; padding:20px 25px 23px; }
+.registry-form-section + .registry-form-section { margin-top:23px; padding-top:20px; border-top:1px solid #edf1f4; }
+.registry-form-section h3 { margin:0 0 14px; color:#354d64; font:700 12px Manrope,sans-serif; }
+.registry-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px 15px; }
+.registry-field { display:grid; gap:6px; color:#53677b; font-size:10px; font-weight:600; }
+.registry-field-wide { grid-column:1 / -1; }
+.registry-field input,.registry-field select {
+  width:100%; min-width:0; min-height:39px; padding:0 11px; border:1px solid #dfe6eb;
+  border-radius:6px; outline:0; color:#344b62; background:#fbfcfd; font:400 11px 'DM Sans',sans-serif;
+}
+.registry-field input::placeholder { color:#a4afbb; }
+.registry-field input:focus,.registry-field select:focus { border-color:#83bfb6; background:#fff; box-shadow:0 0 0 3px #168b8212; }
+.registry-form-note { margin:18px 0 0; padding:11px 12px; border-radius:7px; color:#748497; background:#f5f8fa; font-size:9px; line-height:1.65; }
+.registry-form-actions { display:flex; justify-content:flex-end; gap:9px; padding-top:18px; }
+.registry-form-error { margin:0 20px; }
+@media (max-width:680px) {
+  .registry-heading-actions { width:100%; }
+  .registry-heading-actions > button { flex:1; min-width:0; padding:0 9px; }
+  .registry-dialog-backdrop { align-items:end; padding:0; }
+  .registry-dialog { width:100%; max-height:94vh; max-height:94dvh; border-radius:15px 15px 0 0; }
+  .registry-dialog-header { padding:19px 17px 15px; }
+  .registry-dialog-header h2 { font-size:19px; }
+  .registry-form { padding:17px 17px calc(18px + env(safe-area-inset-bottom)); }
+  .registry-form-grid { grid-template-columns:1fr; gap:11px; }
+  .registry-field-wide { grid-column:auto; }
+  .registry-form-actions { position:sticky; bottom:calc(-18px - env(safe-area-inset-bottom)); margin:0 -17px; padding:13px 17px calc(13px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid #edf1f4; }
+  .registry-form-actions button { flex:1; }
+}
