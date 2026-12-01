@@ -6,7 +6,6 @@ import { PlatformAdminRoute } from './features/authentication/PlatformAdminRoute
 import { SignInPage } from './features/authentication/SignInPage'
 import { DashboardPage } from './features/dashboard/DashboardPage'
 import { OrganizationRegistryPage } from './features/administration/OrganizationRegistryPage'
-import { PublicPreviewPage } from './features/preview/PublicPreviewPage'
 import './App.css'
 
 function PlaceholderPage({ title }: { title: string }) {
@@ -23,7 +22,6 @@ export default function App() {
   return (
     <AuthProvider>
       <Routes>
-        <Route path="/preview" element={<PublicPreviewPage />} />
         <Route path="/sign-in" element={<SignInPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/app" element={<AppLayout />}>
