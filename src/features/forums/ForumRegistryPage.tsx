@@ -101,7 +101,10 @@ export function ForumRegistryPage() {
   }, [organizationDocId, cursor])
 
   useEffect(() => {
-    void loadForums()
+    const timer = window.setTimeout(() => {
+      void loadForums()
+    }, 0)
+    return () => window.clearTimeout(timer)
   }, [loadForums, refreshKey])
 
   const filtered = useMemo(() => {
