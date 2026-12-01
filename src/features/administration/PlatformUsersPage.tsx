@@ -5,6 +5,8 @@ import {
   CircleAlert,
   RefreshCw,
   Search,
+  Plus,
+  X,
   ShieldCheck,
   Users,
 } from 'lucide-react'
@@ -52,6 +54,7 @@ export function PlatformUsersPage() {
   const [error, setError] = useState(false)
   const [generatedAt, setGeneratedAt] = useState<string | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [assignmentOpen, setAssignmentOpen] = useState(false)
 
   const cursor = cursorStack[cursorStack.length - 1] ?? null
 
@@ -117,6 +120,10 @@ export function PlatformUsersPage() {
           <h1>Users &amp; access</h1>
           <p>Review provisioned user profiles and their institutional access assignments.</p>
         </div>
+        <div className="registry-heading-actions">
+        <button type="button" className="registry-primary-button" onClick={() => setAssignmentOpen(true)}>
+          <Plus size={16} /> Assign organisation access
+        </button>
         <button
           type="button"
           className="platform-refresh-button"
@@ -126,6 +133,7 @@ export function PlatformUsersPage() {
           <RefreshCw size={15} className={loading ? 'refresh-spinning' : ''} />
           Refresh directory
         </button>
+        </div>
       </section>
 
       <section className="registry-summary-grid" aria-label="User directory summary">
@@ -253,11 +261,150 @@ export function PlatformUsersPage() {
       </section>
 
       <p className="platform-users-note">
-        This first release is a read-only access directory. Membership creation, role changes and account invitations will be enabled only through audited server-side workflows.
+        Access assignments are limited to existing Firebase accounts with verified email addresses. Every assignment is checked against the organisation licence and user limit, then recorded in both organisation and platform audit trails.
       </p>
+      {assignmentOpen && <MembershipAssignmentDialog onClose={() => setAssignmentOpen(false)} onAssigned={() => { setAssignmentOpen(false); setCursorStack([]); setRefreshKey((value) => value + 1) }} />}
       <footer className="dashboard-footer">
         CIVIC OBSERVE · User profiles and institutional memberships are retrieved from the secured platform backend.
       </footer>
+    </div>
+  )
+}
+
+
+interface OrganizationOption {
+  documentId: string
+  organizationId: string
+  name: string
+  shortName: string
+  status: string
+}
+interface OrganizationDirectoryResponse {
+  organizations: OrganizationOption[]
+}
+type OrganizationRole =
+  | 'organization_admin'
+  | 'field_coordinator'
+  | 'lead_observer'
+  | 'field_observer'
+  | 'reporting_analyst'
+  | 'read_only_reviewer'
+
+function MembershipAssignmentDialog({
+  onClose,
+  onAssigned,
+}: {
+  onClose: () => void
+  onAssigned: () => void
+}) {
+  const [organizations, setOrganizations] = useState<OrganizationOption[]>([])
+  const [organizationDocId, setOrganizationDocId] = useState('')
+  const [email, setEmail] = useState('')
+  const [role, setRole] = useState<OrganizationRole>('organization_admin')
+  const [loadingOrganizations, setLoadingOrganizations] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    async function loadOrganizations() {
+      if (!functions) {
+        if (active) {
+          setError('The platform backend is not configured.')
+          setLoadingOrganizations(false)
+        }
+        return
+      }
+      try {
+        const list = httpsCallable<{ pageSize: number; cursor: string | null }, OrganizationDirectoryResponse>(
+          functions, 'listPlatformOrganizations',
+        )
+        const result = await list({ pageSize: 100, cursor: null })
+        if (!active) return
+        const activeOrganizations = result.data.organizations.filter((item) => item.status === 'active')
+        setOrganizations(activeOrganizations)
+        setOrganizationDocId(activeOrganizations[0]?.documentId ?? '')
+      } catch {
+        if (active) setError('Could not load the organisation registry. Verify the platform backend is available.')
+      } finally {
+        if (active) setLoadingOrganizations(false)
+      }
+    }
+    void loadOrganizations()
+    return () => { active = false }
+  }, [])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!functions || !organizationDocId) {
+      setError('Select an active organisation before continuing.')
+      return
+    }
+    setSubmitting(true)
+    setError(null)
+    try {
+      const assign = httpsCallable<
+        { organizationDocId: string; email: string; role: OrganizationRole },
+        { success: boolean; email: string; role: string }
+      >(functions, 'assignOrganizationMembership')
+      await assign({ organizationDocId, email: email.trim(), role })
+      onAssigned()
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'Access assignment failed.'
+      setError(message.replace('FirebaseError: ', ''))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="registry-dialog-backdrop" role="presentation" onMouseDown={(event) => {
+      if (event.target === event.currentTarget && !submitting) onClose()
+    }}>
+      <section className="registry-dialog" role="dialog" aria-modal="true" aria-labelledby="membership-title">
+        <header className="registry-dialog-header">
+          <div>
+            <span className="eyebrow">PLATFORM ADMINISTRATION</span>
+            <h2 id="membership-title">Assign organisation access</h2>
+            <p>Provision an existing verified account in one licensed organisation.</p>
+          </div>
+          <button type="button" className="registry-dialog-close" aria-label="Close assignment" onClick={onClose} disabled={submitting}><X size={19} /></button>
+        </header>
+        {error && <div className="registry-error registry-form-error" role="alert"><CircleAlert size={18} /><div><strong>Assignment could not be completed</strong><p>{error}</p></div></div>}
+        <form onSubmit={(event) => void submit(event)} className="registry-form">
+          <div className="registry-form-section">
+            <h3>Membership details</h3>
+            <div className="registry-form-grid">
+              <label className="registry-field registry-field-wide">Active organisation
+                <select required value={organizationDocId} disabled={loadingOrganizations || organizations.length === 0} onChange={(event) => setOrganizationDocId(event.target.value)}>
+                  <option value="">{loadingOrganizations ? 'Loading organisations…' : 'Select an active organisation'}</option>
+                  {organizations.map((item) => <option key={item.documentId} value={item.documentId}>{item.name} ({item.organizationId})</option>)}
+                </select>
+              </label>
+              <label className="registry-field registry-field-wide">Existing Firebase account email
+                <input type="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} placeholder="person@example.org" />
+              </label>
+              <label className="registry-field registry-field-wide">Organisation role
+                <select value={role} onChange={(event) => setRole(event.target.value as OrganizationRole)}>
+                  <option value="organization_admin">Organisation administrator</option>
+                  <option value="field_coordinator">Field coordinator</option>
+                  <option value="lead_observer">Lead observer</option>
+                  <option value="field_observer">Field observer</option>
+                  <option value="reporting_analyst">Reporting analyst</option>
+                  <option value="read_only_reviewer">Read-only reviewer</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <p className="registry-form-note">The account must already exist in Firebase Authentication, be enabled and have a verified email. This action does not create an account or send an invitation. The backend rechecks the organisation's active licence and user limit and writes audit records atomically.</p>
+          <footer className="registry-form-actions">
+            <button type="button" className="registry-secondary-button" onClick={onClose} disabled={submitting}>Cancel</button>
+            <button type="submit" className="registry-primary-button" disabled={submitting || loadingOrganizations || organizations.length === 0}>
+              {submitting ? <><RefreshCw size={15} className="refresh-spinning" /> Assigning…</> : <><ShieldCheck size={16} /> Assign access</>}
+            </button>
+          </footer>
+        </form>
+      </section>
     </div>
   )
 }
