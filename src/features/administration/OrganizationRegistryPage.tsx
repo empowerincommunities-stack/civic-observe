@@ -399,7 +399,7 @@ function OrganizationRegistrationDialog({
       onCreated(result.data.organizationId)
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Organisation registration failed.'
-      setError(message.replace(/^FirebaseError:\\s*/, ''))
+      setError(message.replace('FirebaseError: ', ''))
     } finally {
       setSubmitting(false)
     }
