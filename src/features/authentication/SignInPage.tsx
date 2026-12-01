@@ -181,7 +181,7 @@ export function SignInPage() {
 
           <p className="auth-security">
             <LockKeyhole size={14} />
-            Your access is determined by your organization membership.
+            Your access is verified through platform permissions or an active organisation membership.
           </p>
 
           <p className="auth-legal">
@@ -196,7 +196,9 @@ export function SignInPage() {
 
 export function AccessPendingPage() {
   const { status, error, signOut, user } = useAuth()
-  const isPlatformSetupIssue = status === 'no_profile' && user?.emailVerified
+  const isPlatformSetupIssue = user?.email?.toLowerCase() === 'empoweringcommunities@gmail.com'
+    && user.emailVerified
+    && status !== 'platform_admin'
 
   return (
     <main className="pending-page">
@@ -204,15 +206,17 @@ export function AccessPendingPage() {
         <div className="pending-icon"><LockKeyhole size={25} /></div>
         <span className="eyebrow">ACCESS CONTROL</span>
         <h1>
-          {status === 'no_profile'
-            ? 'Organization access not provisioned'
-            : status === 'error'
-              ? 'Access verification failed'
-              : 'Membership pending'}
+          {isPlatformSetupIssue
+            ? 'Platform administrator access not confirmed'
+            : status === 'no_profile'
+              ? 'Organisation access not provisioned'
+              : status === 'error'
+                ? 'Access verification failed'
+                : 'Membership pending'}
         </h1>
         <p>
           {error ?? (isPlatformSetupIssue
-            ? 'Your sign-in is valid, but the server has not authorised this account for platform administration. This is a platform configuration issue, not a requirement to join an organisation.'
+            ? 'Your sign-in is valid, but the preview has not yet confirmed the nominated platform-owner permission. This is a platform deployment issue, not a requirement to join an organisation.'
             : 'Your account does not currently have an active organisation membership. Contact your organisation administrator.')}
         </p>
         {isPlatformSetupIssue && (
