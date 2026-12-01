@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import {
@@ -5,6 +6,7 @@ import {
   Timestamp,
   getFirestore,
 } from 'firebase-admin/firestore';
+import { defineSecret, defineString } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { z } from 'zod';
 
@@ -12,6 +14,8 @@ initializeApp();
 
 const REGION = 'africa-south1';
 const db = getFirestore();
+const platformBootstrapToken = defineSecret('PLATFORM_ADMIN_BOOTSTRAP_TOKEN');
+const platformBootstrapEmail = defineString('PLATFORM_ADMIN_BOOTSTRAP_EMAIL');
 
 const dateSchema = z.string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -365,5 +369,140 @@ export const backendHealthCheck = onCall(
       authenticated: true,
       checkedAt: new Date().toISOString(),
     };
+  },
+);
+
+
+/**
+ * One-time owner-controlled first platform administrator bootstrap.
+ * Configure the token as a Firebase secret and the nominated email as a
+ * Firebase parameter before deploying this function.
+ */
+export const bootstrapFirstPlatformAdmin = onCall(
+  { region: REGION, secrets: [platformBootstrapToken] },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError('unauthenticated', 'Sign in before platform activation.');
+    }
+
+    const suppliedToken = request.data?.bootstrapToken;
+    if (typeof suppliedToken !== 'string' || suppliedToken.length < 32) {
+      throw new HttpsError('permission-denied', 'Platform activation is not authorised.');
+    }
+
+    const expectedToken = platformBootstrapToken.value();
+    const suppliedBuffer = Buffer.from(suppliedToken, 'utf8');
+    const expectedBuffer = Buffer.from(expectedToken, 'utf8');
+    if (
+      expectedBuffer.length < 32
+      || suppliedBuffer.length !== expectedBuffer.length
+      || !timingSafeEqual(suppliedBuffer, expectedBuffer)
+    ) {
+      throw new HttpsError('permission-denied', 'Platform activation is not authorised.');
+    }
+
+    const configuredEmail = platformBootstrapEmail.value().trim().toLowerCase();
+    const tokenEmail = typeof request.auth.token.email === 'string'
+      ? request.auth.token.email.trim().toLowerCase()
+      : '';
+
+    if (
+      request.auth.token.email_verified !== true
+      || !configuredEmail
+      || tokenEmail !== configuredEmail
+    ) {
+      throw new HttpsError(
+        'permission-denied',
+        'The signed-in account is not the verified nominated platform administrator.',
+      );
+    }
+
+    const administrator = await getAuth().getUser(request.auth.uid);
+    if (
+      administrator.disabled
+      || !administrator.emailVerified
+      || administrator.email?.trim().toLowerCase() !== configuredEmail
+    ) {
+      throw new HttpsError(
+        'permission-denied',
+        'The signed-in account is not eligible for platform activation.',
+      );
+    }
+
+    const lockRef = db.doc('platform/bootstrap/firstPlatformAdmin');
+    const profileRef = db.doc('users/' + administrator.uid);
+    const auditRef = db.doc('platform/auditLogs/first-platform-admin-bootstrap');
+
+    try {
+      await db.runTransaction(async (transaction) => {
+        const lock = await transaction.get(lockRef);
+        if (lock.exists && lock.get('uid') !== administrator.uid) {
+          throw new HttpsError(
+            'already-exists',
+            'The first platform administrator has already been provisioned.',
+          );
+        }
+
+        if (!lock.exists) {
+          transaction.create(lockRef, {
+            uid: administrator.uid,
+            email: configuredEmail,
+            createdAt: FieldValue.serverTimestamp(),
+          });
+        }
+      });
+
+      // Preserve unrelated claims; only trusted backend code sets this claim.
+      await getAuth().setCustomUserClaims(administrator.uid, {
+        ...(administrator.customClaims ?? {}),
+        platformSuperAdmin: true,
+      });
+
+      await db.runTransaction(async (transaction) => {
+        const [lock, profile, audit] = await Promise.all([
+          transaction.get(lockRef),
+          transaction.get(profileRef),
+          transaction.get(auditRef),
+        ]);
+
+        if (!lock.exists || lock.get('uid') !== administrator.uid) {
+          throw new HttpsError('permission-denied', 'Platform bootstrap lock is invalid.');
+        }
+
+        const profileData: Record<string, unknown> = {
+          uid: administrator.uid,
+          displayName: administrator.displayName ?? '',
+          email: administrator.email ?? configuredEmail,
+          platformRole: 'platform_super_admin',
+          updatedAt: FieldValue.serverTimestamp(),
+        };
+        if (!profile.exists) {
+          profileData.createdAt = FieldValue.serverTimestamp();
+          profileData.memberships = [];
+        }
+
+        transaction.set(profileRef, profileData, { merge: true });
+
+        if (!audit.exists) {
+          transaction.create(auditRef, {
+            actorUid: administrator.uid,
+            action: 'platform.first_admin_bootstrapped',
+            entityType: 'platform',
+            entityId: 'firstPlatformAdmin',
+            summary: 'First platform administrator provisioned through owner-controlled bootstrap.',
+            createdAt: FieldValue.serverTimestamp(),
+          });
+        }
+      });
+
+      return { success: true, platformSuperAdmin: true };
+    } catch (error) {
+      if (error instanceof HttpsError) throw error;
+      console.error('First platform administrator bootstrap failed.');
+      throw new HttpsError(
+        'internal',
+        'Platform administrator activation could not be completed. Retry using the same nominated account.',
+      );
+    }
   },
 );
