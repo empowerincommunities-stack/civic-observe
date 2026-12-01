@@ -274,6 +274,47 @@ describe('CIVIC OBSERVE Firestore tenant security', () => {
     );
   });
 
+  it('allows a platform administrator without organisation membership to read platform records', async () => {
+    const db = testEnv.authenticatedContext('platform-admin', {
+      platformSuperAdmin: true,
+    }).firestore();
+
+    await assertSucceeds(getDoc(doc(db, 'platform/platformSettings')));
+  });
+
+  it('allows a platform administrator without organisation membership to read organisation records', async () => {
+    const db = testEnv.authenticatedContext('platform-admin', {
+      platformSuperAdmin: true,
+    }).firestore();
+
+    await assertSucceeds(
+      getDoc(doc(db, 'organizations/org-a/forums/forum-1')),
+    );
+  });
+
+  it('blocks ordinary authenticated users from reading platform records', async () => {
+    const db = testEnv.authenticatedContext('ordinary-user').firestore();
+
+    await assertFails(getDoc(doc(db, 'platform/platformSettings')));
+  });
+
+  it('allows a user to read their own profile without granting profile writes', async () => {
+    const db = testEnv.authenticatedContext('profile-user').firestore();
+
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'users/profile-user'), {
+        uid: 'profile-user',
+        memberships: [],
+      });
+    });
+
+    await assertSucceeds(getDoc(doc(db, 'users/profile-user')));
+    await assertFails(setDoc(doc(db, 'users/profile-user'), {
+      uid: 'profile-user',
+      platformRole: 'platform_super_admin',
+    }));
+  });
+
   it('blocks unauthorised collection listing', async () => {
     const db = testEnv.unauthenticatedContext().firestore();
 
