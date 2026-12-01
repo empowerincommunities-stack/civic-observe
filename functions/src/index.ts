@@ -353,6 +353,73 @@ export const createOrganization = onCall(
 );
 
 /**
+ * Returns a bounded organisation directory for the Platform Super Admin.
+ * Reads are performed with the Admin SDK after verifying the server claim.
+ */
+export const listPlatformOrganizations = onCall(
+  { region: REGION },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError('unauthenticated', 'Sign in before viewing organisations.');
+    }
+    if (!hasPlatformSuperAdminClaim(request.auth.token)) {
+      throw new HttpsError('permission-denied', 'Platform administrator access is required.');
+    }
+
+    const pageSize = Math.min(
+      Math.max(Number(request.data?.pageSize) || 50, 1),
+      100,
+    );
+    const cursor = typeof request.data?.cursor === 'string'
+      ? request.data.cursor
+      : null;
+
+    try {
+      let query = db.collection('organizations')
+        .orderBy('createdAt', 'desc')
+        .limit(pageSize);
+
+      if (cursor) {
+        const cursorSnapshot = await db.collection('organizations').doc(cursor).get();
+        if (!cursorSnapshot.exists) {
+          throw new HttpsError('invalid-argument', 'The organisation page cursor is invalid.');
+        }
+        query = query.startAfter(cursorSnapshot);
+      }
+
+      const snapshot = await query.get();
+      const organizations = snapshot.docs.map((document) => {
+        const data = document.data();
+        const createdAt = data.createdAt;
+        const updatedAt = data.updatedAt;
+        return {
+          documentId: document.id,
+          organizationId: typeof data.organizationId === 'string' ? data.organizationId : '',
+          name: typeof data.name === 'string' ? data.name : '',
+          shortName: typeof data.shortName === 'string' ? data.shortName : '',
+          code: typeof data.code === 'string' ? data.code : '',
+          type: typeof data.type === 'string' ? data.type : 'other',
+          email: typeof data.email === 'string' ? data.email : '',
+          status: typeof data.status === 'string' ? data.status : 'pending',
+          createdAt: createdAt instanceof Timestamp ? createdAt.toDate().toISOString() : null,
+          updatedAt: updatedAt instanceof Timestamp ? updatedAt.toDate().toISOString() : null,
+        };
+      });
+
+      return {
+        organizations,
+        nextCursor: snapshot.size === pageSize ? snapshot.docs[snapshot.docs.length - 1]?.id ?? null : null,
+        generatedAt: new Date().toISOString(),
+      };
+    } catch (error) {
+      if (error instanceof HttpsError) throw error;
+      console.error('Platform organisation directory query failed.');
+      throw new HttpsError('internal', 'The organisation directory is temporarily unavailable.');
+    }
+  },
+);
+
+/**
  * Returns live, read-only platform metrics for an authenticated Super Admin.
  * All reads use the Admin SDK and are guarded by the server-verified custom claim.
  */
