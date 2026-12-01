@@ -14,6 +14,9 @@ const pageTitles: Record<string, string> = {
   '/app/reviews': 'Reviews',
   '/app/reports': 'Reports',
   '/app/settings': 'Settings',
+  '/app/organizations': 'Organisation registry',
+  '/app/users': 'Users & access',
+  '/app/audit': 'Platform audit trail',
 }
 
 export function Topbar({ onMenuToggle }: TopbarProps) {
