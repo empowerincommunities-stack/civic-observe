@@ -429,9 +429,9 @@ export const bootstrapFirstPlatformAdmin = onCall(
       );
     }
 
-    const lockRef = db.doc('platform/bootstrap/firstPlatformAdmin');
+    const lockRef = db.doc('platformBootstrap/firstPlatformAdmin');
     const profileRef = db.doc('users/' + administrator.uid);
-    const auditRef = db.doc('platform/auditLogs/first-platform-admin-bootstrap');
+    const auditRef = db.doc('platformAuditLogs/first-platform-admin-bootstrap');
 
     try {
       await db.runTransaction(async (transaction) => {
