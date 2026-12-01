@@ -10,6 +10,7 @@ import { defineSecret, defineString } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { z } from 'zod';
 import { getBootstrapLockAction } from './bootstrapPolicy.js';
+import { hasPlatformSuperAdminClaim } from './platformPolicy.js';
 
 initializeApp();
 
@@ -97,7 +98,7 @@ export const createOrganization = onCall(
       );
     }
 
-    if (request.auth.token.platformSuperAdmin !== true) {
+    if (!hasPlatformSuperAdminClaim(request.auth.token)) {
       throw new HttpsError(
         'permission-denied',
         'Only an authorised platform administrator can register organisations.',
@@ -362,7 +363,7 @@ export const getPlatformOverview = onCall(
       throw new HttpsError('unauthenticated', 'Sign in before accessing platform metrics.');
     }
 
-    if (request.auth.token.platformSuperAdmin !== true) {
+    if (!hasPlatformSuperAdminClaim(request.auth.token)) {
       throw new HttpsError('permission-denied', 'Platform administrator access is required.');
     }
 
