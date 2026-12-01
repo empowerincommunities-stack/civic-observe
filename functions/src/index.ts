@@ -10,6 +10,7 @@ import { defineSecret, defineString } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { z } from 'zod';
 import { getBootstrapLockAction } from './bootstrapPolicy.js';
+import { nextActiveUserCount } from './membershipPolicy.js';
 import { hasPlatformSuperAdminClaim } from './platformPolicy.js';
 
 initializeApp();
@@ -288,6 +289,7 @@ export const createOrganization = onCall(
           status: licenseStatus,
           startsAt,
           endsAt,
+          activeUserCount: 1,
           createdAt: now,
           updatedAt: now,
         });
@@ -656,15 +658,32 @@ export const assignOrganizationMembership = onCall({ region: REGION }, async (re
         throw new HttpsError('failed-precondition', 'The active licence record could not be verified.');
       }
 
-      const maximumUsers = licenseSnapshot.data()?.maximumUsers;
-      if (maximumUsers !== null && maximumUsers !== undefined) {
-        const activeMembershipsQuery = organizationRef.collection('memberships')
-          .where('status', '==', 'active');
-        const activeMemberships = await transaction.get(activeMembershipsQuery);
-        const alreadyActive = membershipSnapshot.exists && membershipSnapshot.data()?.status === 'active';
-        if (activeMemberships.size + (alreadyActive ? 0 : 1) > maximumUsers) {
-          throw new HttpsError('resource-exhausted', 'The organisation has reached its licensed user limit.');
-        }
+      const license = licenseSnapshot.data()!;
+      let observedActiveUsers = 0;
+      if (license.activeUserCount === undefined) {
+        // Backfill legacy licence records inside the same transaction. The
+        // licence document is also updated below, serialising concurrent
+        // assignments even while the counter is first established.
+        const activeMemberships = await transaction.get(
+          organizationRef.collection('memberships').where('status', '==', 'active'),
+        );
+        observedActiveUsers = activeMemberships.size;
+      }
+      let nextCount: number;
+      try {
+        nextCount = nextActiveUserCount(
+          license.activeUserCount,
+          observedActiveUsers,
+          license.maximumUsers,
+        );
+      } catch {
+        throw new HttpsError('failed-precondition', 'The licence user counter requires administrator review.');
+      }
+      if (
+        typeof license.maximumUsers === 'number'
+        && nextCount > license.maximumUsers
+      ) {
+        throw new HttpsError('resource-exhausted', 'The organisation has reached its licensed user limit.');
       }
 
       const membership = {
@@ -692,6 +711,10 @@ export const assignOrganizationMembership = onCall({ region: REGION }, async (re
           && (entry as Record<string, unknown>).organizationDocId !== organizationRef.id
         ))
         : [];
+      transaction.update(licenseRef, {
+        activeUserCount: nextCount,
+        updatedAt: now,
+      });
       transaction.set(membershipRef, membership, { merge: true });
       transaction.set(userRef, {
         uid: target.uid,
