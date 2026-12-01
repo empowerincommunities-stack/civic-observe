@@ -13,6 +13,7 @@ import {
 } from 'firebase/firestore'
 import { db } from '../../lib/firebase/client'
 import { useAuth } from '../authentication/useAuth'
+import { PlatformAdminDashboard } from '../administration/PlatformAdminDashboard'
 
 interface DashboardCounts {
   forums: number
@@ -21,7 +22,9 @@ interface DashboardCounts {
 }
 
 export function DashboardPage() {
-  const { membership, profile } = useAuth()
+  const { membership, profile, status } = useAuth()
+
+  if (status === 'platform_admin') return <PlatformAdminDashboard />
   const [counts, setCounts] = useState<DashboardCounts | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
