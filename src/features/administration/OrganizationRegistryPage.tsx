@@ -84,11 +84,14 @@ export function OrganizationRegistryPage() {
     } finally {
       setLoading(false)
     }
-  }, [cursor, refreshKey])
+  }, [cursor])
 
   useEffect(() => {
-    void loadPage()
-  }, [loadPage])
+    const timer = window.setTimeout(() => {
+      void loadPage()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [loadPage, refreshKey])
 
   const filteredOrganizations = useMemo(() => {
     const term = search.trim().toLowerCase()
