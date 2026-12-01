@@ -68,15 +68,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStatus('loading')
 
       try {
-        const [tokenResult, profileSnapshot] = await Promise.all([
+        const idToken = await firebaseUser.getIdToken()
+        const [tokenResult, profileSnapshot, platformAccess] = await Promise.all([
           getIdTokenResult(firebaseUser),
           getDoc(doc(firestore, 'users', firebaseUser.uid)),
+          fetch('/api/platform/access', {
+            headers: { authorization: `Bearer ${idToken}` },
+          }).then(async (response) => response.ok
+            ? await response.json() as { platformAdmin?: boolean }
+            : { platformAdmin: false })
+            .catch(() => ({ platformAdmin: false })),
         ])
 
         if (!active || requestVersion !== authStateVersion) return
 
         const platformSuperAdmin =
           tokenResult.claims.platformSuperAdmin === true
+          || platformAccess.platformAdmin === true
         const userProfile = profileSnapshot.exists()
           ? profileSnapshot.data() as UserProfile
           : null
@@ -142,33 +150,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [firebaseAuth])
 
-  const bootstrapPlatformAdmin = useCallback(
-    async (bootstrapToken: string) => {
-      if (!firebaseAuth?.currentUser) {
-        throw new Error('Sign in before activating platform administrator access.')
-      }
-
-      // Cloudflare Pages Functions provide the zero-Blaze trusted backend.
-      // The Firebase ID token is verified server-side; no admin privilege is
-      // ever assigned by the browser.
-      const idToken = await firebaseAuth.currentUser.getIdToken()
-      const response = await fetch('/api/platform/bootstrap', {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${idToken}`,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({ bootstrapToken }),
-      })
-      const result = await response.json() as { error?: string; success?: boolean }
-      if (!response.ok || result.success !== true) {
-        throw new Error(result.error || 'Platform administrator activation failed.')
-      }
-      await firebaseAuth.currentUser.getIdToken(true)
-    },
-    [firebaseAuth],
-  )
-
   const signOut = useCallback(async () => {
     if (!firebaseAuth) return
     await firebaseSignOut(firebaseAuth)
@@ -191,7 +172,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       error,
       signInWithEmail,
       signInWithGoogle,
-      bootstrapPlatformAdmin,
       signOut,
     }),
     [
@@ -202,7 +182,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       error,
       signInWithEmail,
       signInWithGoogle,
-      bootstrapPlatformAdmin,
       signOut,
     ],
   )
