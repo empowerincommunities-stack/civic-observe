@@ -560,6 +560,168 @@ export const listPlatformUsers = onCall({ region: REGION }, async (request) => {
 });
 
 
+
+const organizationMembershipSchema = z.object({
+  organizationDocId: z.string().trim().min(1).max(128),
+  email: z.string().trim().email().max(254),
+  role: z.enum([
+    'organization_admin',
+    'field_coordinator',
+    'lead_observer',
+    'field_observer',
+    'reporting_analyst',
+    'read_only_reviewer',
+  ]),
+}).strict();
+
+/**
+ * Assigns an existing, verified Firebase identity to one licensed organisation.
+ * The platform claim, organisation capacity, membership and both audit records
+ * are checked/written by the trusted backend in a single transaction.
+ */
+export const assignOrganizationMembership = onCall({ region: REGION }, async (request) => {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'Sign in before assigning organisation access.');
+  }
+  if (!hasPlatformSuperAdminClaim(request.auth.token)) {
+    throw new HttpsError('permission-denied', 'Platform administrator access is required.');
+  }
+
+  const parsed = organizationMembershipSchema.safeParse(request.data);
+  if (!parsed.success) {
+    throw new HttpsError('invalid-argument', 'The organisation, email or role is invalid.', parsed.error.flatten());
+  }
+
+  let target;
+  try {
+    target = await getAuth().getUserByEmail(parsed.data.email);
+  } catch {
+    throw new HttpsError('not-found', 'This email does not belong to an existing Firebase account. The user must sign in and verify their email first.');
+  }
+  if (target.disabled) {
+    throw new HttpsError('failed-precondition', 'The target Firebase account is disabled.');
+  }
+  if (!target.emailVerified) {
+    throw new HttpsError('failed-precondition', 'The target account email must be verified before access is assigned.');
+  }
+
+  const organizationRef = db.collection('organizations').doc(parsed.data.organizationDocId);
+  const membershipRef = organizationRef.collection('memberships').doc(target.uid);
+  const userRef = db.collection('users').doc(target.uid);
+  const organizationAuditRef = organizationRef.collection('auditLogs').doc();
+  const platformAuditRef = db.collection('platformAuditLogs').doc();
+  const now = Timestamp.now();
+
+  try {
+    const assigned = await db.runTransaction(async (transaction) => {
+      const [organizationSnapshot, membershipSnapshot, userSnapshot] = await Promise.all([
+        transaction.get(organizationRef),
+        transaction.get(membershipRef),
+        transaction.get(userRef),
+      ]);
+      if (!organizationSnapshot.exists) {
+        throw new HttpsError('not-found', 'The selected organisation does not exist.');
+      }
+      if (membershipSnapshot.exists && membershipSnapshot.data()?.status === 'active') {
+        throw new HttpsError('already-exists', 'This user already has active membership in the selected organisation.');
+      }
+
+      const organization = organizationSnapshot.data()!;
+      const startsAt = organization.licenseStartsAt as Timestamp | undefined;
+      const endsAt = organization.licenseEndsAt as Timestamp | undefined;
+      if (
+        organization.status !== 'active'
+        || organization.licenseStatus !== 'active'
+        || !startsAt || !endsAt
+        || now.toMillis() < startsAt.toMillis()
+        || now.toMillis() > endsAt.toMillis()
+      ) {
+        throw new HttpsError('failed-precondition', 'The organisation does not have a currently active licence.');
+      }
+
+      const licenseDocId = organization.activeLicenseDocId;
+      if (typeof licenseDocId !== 'string' || !licenseDocId) {
+        throw new HttpsError('failed-precondition', 'The organisation has no active licence record.');
+      }
+      const licenseRef = organizationRef.collection('licences').doc(licenseDocId);
+      const licenseSnapshot = await transaction.get(licenseRef);
+      if (!licenseSnapshot.exists || licenseSnapshot.data()?.status !== 'active') {
+        throw new HttpsError('failed-precondition', 'The active licence record could not be verified.');
+      }
+
+      const maximumUsers = licenseSnapshot.data()?.maximumUsers;
+      if (maximumUsers !== null && maximumUsers !== undefined) {
+        const activeMembershipsQuery = organizationRef.collection('memberships')
+          .where('status', '==', 'active');
+        const activeMemberships = await transaction.get(activeMembershipsQuery);
+        const alreadyActive = membershipSnapshot.exists && membershipSnapshot.data()?.status === 'active';
+        if (activeMemberships.size + (alreadyActive ? 0 : 1) > maximumUsers) {
+          throw new HttpsError('resource-exhausted', 'The organisation has reached its licensed user limit.');
+        }
+      }
+
+      const membership = {
+        uid: target.uid,
+        email: target.email ?? parsed.data.email,
+        organizationDocId: organizationRef.id,
+        organizationId: typeof organization.organizationId === 'string' ? organization.organizationId : '',
+        role: parsed.data.role,
+        status: 'active',
+        createdAt: membershipSnapshot.exists
+          ? membershipSnapshot.data()?.createdAt ?? now
+          : now,
+        updatedAt: now,
+      };
+      const summary = {
+        organizationDocId: organizationRef.id,
+        organizationId: membership.organizationId,
+        organizationName: typeof organization.name === 'string' ? organization.name : '',
+        role: parsed.data.role,
+        status: 'active',
+      };
+      const existingSummaries = Array.isArray(userSnapshot.data()?.memberships)
+        ? userSnapshot.data()!.memberships.filter((entry: unknown) => (
+          !!entry && typeof entry === 'object'
+          && (entry as Record<string, unknown>).organizationDocId !== organizationRef.id
+        ))
+        : [];
+      transaction.set(membershipRef, membership, { merge: true });
+      transaction.set(userRef, {
+        uid: target.uid,
+        displayName: target.displayName ?? '',
+        email: target.email ?? parsed.data.email,
+        memberships: [...existingSummaries, summary],
+        updatedAt: now,
+        ...(!userSnapshot.exists ? { createdAt: now } : {}),
+      }, { merge: true });
+
+      const audit = {
+        actorUid: request.auth!.uid,
+        action: 'organization.membership_assigned',
+        entityType: 'membership',
+        entityId: target.uid,
+        organizationDocId: organizationRef.id,
+        summary: `Organisation access assigned to ${target.email ?? parsed.data.email} as ${parsed.data.role}.`,
+        createdAt: now,
+      };
+      transaction.create(organizationAuditRef, audit);
+      transaction.create(platformAuditRef, {
+        ...audit,
+        action: 'platform.organization_membership_assigned',
+        entityType: 'organization_membership',
+        entityId: `${organizationRef.id}:${target.uid}`,
+        organizationId: organization.organizationId ?? '',
+      });
+      return { uid: target.uid, email: target.email ?? parsed.data.email, role: parsed.data.role };
+    });
+    return { success: true, ...assigned };
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    console.error('Organisation membership assignment failed.');
+    throw new HttpsError('internal', 'Organisation access could not be assigned. Please retry.');
+  }
+});
+
 /** Read-only, paginated platform-level audit events for the Super Admin. */
 export const listPlatformAuditEvents = onCall({ region: REGION }, async (request) => {
   if (!request.auth) {
