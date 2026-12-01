@@ -21,7 +21,11 @@ export function SignInPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  if (status === 'ready' || status === 'platform_admin') return <Navigate to="/app" replace />
+  // Any authenticated state belongs on the protected route: it will show the
+  // correct workspace or the access/activation screen for pending accounts.
+  if (!['unconfigured', 'loading', 'signed_out'].includes(status)) {
+    return <Navigate to="/app" replace />
+  }
 
   async function handleEmailSignIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
