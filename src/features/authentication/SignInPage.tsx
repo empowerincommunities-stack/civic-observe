@@ -191,7 +191,33 @@ export function SignInPage() {
 }
 
 export function AccessPendingPage() {
-  const { status, error, signOut } = useAuth()
+  const { status, error, signOut, user, bootstrapPlatformAdmin } = useAuth()
+  const [bootstrapToken, setBootstrapToken] = useState('')
+  const [bootstrapBusy, setBootstrapBusy] = useState(false)
+  const [bootstrapError, setBootstrapError] = useState('')
+  const [bootstrapSuccess, setBootstrapSuccess] = useState(false)
+
+  async function handlePlatformActivation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBootstrapBusy(true)
+    setBootstrapError('')
+    try {
+      if (!user?.emailVerified) {
+        throw new Error('Verify the nominated administrator email before activation.')
+      }
+      await bootstrapPlatformAdmin(bootstrapToken)
+      setBootstrapSuccess(true)
+      setBootstrapToken('')
+    } catch (activationError: unknown) {
+      const code = typeof activationError === 'object' && activationError !== null && 'code' in activationError
+        ? String(activationError.code)
+        : 'activation-failed'
+      console.error('Platform administrator activation failed:', code)
+      setBootstrapError(activationError instanceof Error ? activationError.message : 'Activation failed. Verify the nominated account and try again.')
+    } finally {
+      setBootstrapBusy(false)
+    }
+  }
 
   return (
     <main className="pending-page">
@@ -209,6 +235,30 @@ export function AccessPendingPage() {
           {error ??
             'Your account does not currently have an active organization membership. Contact your organization administrator.'}
         </p>
+        {(status === 'no_profile' || status === 'pending') && (
+          <section className="platform-activation">
+            <h2>First platform administrator?</h2>
+            <p>Only the owner-nominated, email-verified account can use the one-time activation credential supplied out of band.</p>
+            {bootstrapError && <div className="notice notice-error">{bootstrapError}</div>}
+            {bootstrapSuccess && <div className="notice notice-warning">Activation submitted. Your secure session is refreshing; if access does not update, sign out and sign in again.</div>}
+            <form onSubmit={handlePlatformActivation} className="sign-in-form">
+              <label htmlFor="platform-bootstrap-token">One-time activation credential</label>
+              <input
+                id="platform-bootstrap-token"
+                type="password"
+                autoComplete="off"
+                value={bootstrapToken}
+                onChange={(event) => setBootstrapToken(event.target.value)}
+                minLength={32}
+                required
+              />
+              <button className="primary-button" type="submit" disabled={bootstrapBusy || bootstrapToken.length < 32 || !user?.emailVerified}>
+                {bootstrapBusy ? 'Activating...' : 'Activate platform administrator'}
+              </button>
+              {!user?.emailVerified && <small>Verify your email address before attempting activation.</small>}
+            </form>
+          </section>
+        )}
         <button className="primary-button" onClick={() => void signOut()}>
           Sign out
         </button>
