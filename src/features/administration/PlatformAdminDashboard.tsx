@@ -164,7 +164,7 @@ export function PlatformAdminDashboard() {
         <div className="platform-security-icon"><ShieldCheck size={21} /></div>
         <div className="platform-security-copy">
           <strong>Platform Super Admin session verified</strong>
-          <p>This workspace is available because Firebase issued the platform administrator claim. Platform administration does not depend on organisation membership.</p>
+          <p>This workspace is available because the server verified your nominated owner identity or a Firebase-issued platform administrator claim. Platform administration does not depend on organisation membership.</p>
         </div>
         <span className="platform-status-pill">Authorised session</span>
       </section>
