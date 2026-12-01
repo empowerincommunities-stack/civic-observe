@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout } from './components/layout/AppLayout'
 import { AuthProvider } from './features/authentication/AuthProvider'
 import { ProtectedRoute } from './features/authentication/ProtectedRoute'
+import { PlatformAdminRoute } from './features/authentication/PlatformAdminRoute'
 import { SignInPage } from './features/authentication/SignInPage'
 import { DashboardPage } from './features/dashboard/DashboardPage'
 import { OrganizationRegistryPage } from './features/administration/OrganizationRegistryPage'
@@ -31,9 +32,11 @@ export default function App() {
             <Route path="reviews" element={<PlaceholderPage title="Reviews" />} />
             <Route path="reports" element={<PlaceholderPage title="Reports" />} />
             <Route path="settings" element={<PlaceholderPage title="Settings" />} />
-            <Route path="organizations" element={<OrganizationRegistryPage />} />
-            <Route path="users" element={<PlaceholderPage title="Users & access" />} />
-            <Route path="audit" element={<PlaceholderPage title="Platform audit trail" />} />
+            <Route element={<PlatformAdminRoute />}>
+              <Route path="organizations" element={<OrganizationRegistryPage />} />
+              <Route path="users" element={<PlaceholderPage title="Users & access" />} />
+              <Route path="audit" element={<PlaceholderPage title="Platform audit trail" />} />
+            </Route>
           </Route>
         </Route>
         <Route path="/" element={<Navigate to="/app" replace />} />
