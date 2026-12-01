@@ -481,6 +481,142 @@ export const getPlatformOverview = onCall(
   },
 );
 
+
+const forumCreateSchema = z.object({
+  title: z.string().trim().min(3).max(180),
+  publicBody: z.string().trim().min(2).max(180),
+  department: z.string().trim().max(180).optional(),
+  programmeContext: z.string().trim().max(500).optional(),
+  county: z.string().trim().min(2).max(80),
+  constituency: z.string().trim().max(100).optional(),
+  ward: z.string().trim().max(100).optional(),
+  venue: z.string().trim().min(2).max(240),
+  eventDate: dateSchema,
+  startTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+  endTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+  status: z.enum(['planned', 'scheduled', 'completed', 'cancelled']),
+}).strict().refine((value) => value.endTime > value.startTime, {
+  message: 'End time must be later than start time.',
+  path: ['endTime'],
+});
+
+async function requireOrganizationRole(uid: string, organizationDocId: string, allowedRoles: string[]) {
+  const organizationRef = db.collection('organizations').doc(organizationDocId);
+  const membershipRef = organizationRef.collection('memberships').doc(uid);
+  const [organization, membership] = await Promise.all([organizationRef.get(), membershipRef.get()]);
+  if (!organization.exists || !membership.exists) {
+    throw new HttpsError('permission-denied', 'Active organisation membership is required.');
+  }
+  const org = organization.data()!;
+  const member = membership.data()!;
+  const now = Timestamp.now();
+  const startsAt = org.licenseStartsAt as Timestamp | undefined;
+  const endsAt = org.licenseEndsAt as Timestamp | undefined;
+  if (
+    org.status !== 'active' || org.licenseStatus !== 'active'
+    || !startsAt || !endsAt
+    || now.toMillis() < startsAt.toMillis() || now.toMillis() > endsAt.toMillis()
+    || member.status !== 'active' || !allowedRoles.includes(String(member.role))
+  ) {
+    throw new HttpsError('permission-denied', 'Your organisation role or licence does not permit this action.');
+  }
+  return { organizationRef, role: String(member.role) };
+}
+
+export const listOrganizationForums = onCall({ region: REGION }, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in before viewing forums.');
+  const organizationDocId = request.data?.organizationDocId;
+  if (typeof organizationDocId !== 'string' || !organizationDocId.trim()) {
+    throw new HttpsError('invalid-argument', 'An organisation is required.');
+  }
+  await requireOrganizationRole(request.auth.uid, organizationDocId, [
+    'organization_admin', 'field_coordinator', 'lead_observer', 'field_observer',
+    'reporting_analyst', 'read_only_reviewer',
+  ]);
+  const pageSize = Math.min(Math.max(Number(request.data?.pageSize) || 50, 1), 100);
+  const cursor = typeof request.data?.cursor === 'string' ? request.data.cursor : null;
+  try {
+    const forumsRef = db.collection('organizations').doc(organizationDocId).collection('forums');
+    let query = forumsRef.orderBy('eventDate', 'desc').limit(pageSize);
+    if (cursor) {
+      const cursorDoc = await forumsRef.doc(cursor).get();
+      if (!cursorDoc.exists) throw new HttpsError('invalid-argument', 'The forum page cursor is invalid.');
+      query = query.startAfter(cursorDoc);
+    }
+    const snapshot = await query.get();
+    return {
+      forums: snapshot.docs.map((document) => {
+        const data = document.data();
+        return {
+          documentId: document.id,
+          forumId: typeof data.forumId === 'string' ? data.forumId : '',
+          title: typeof data.title === 'string' ? data.title : '',
+          publicBody: typeof data.publicBody === 'string' ? data.publicBody : '',
+          county: typeof data.county === 'string' ? data.county : '',
+          constituency: typeof data.constituency === 'string' ? data.constituency : '',
+          ward: typeof data.ward === 'string' ? data.ward : '',
+          venue: typeof data.venue === 'string' ? data.venue : '',
+          eventDate: typeof data.eventDate === 'string' ? data.eventDate : '',
+          startTime: typeof data.startTime === 'string' ? data.startTime : '',
+          endTime: typeof data.endTime === 'string' ? data.endTime : '',
+          status: typeof data.status === 'string' ? data.status : 'planned',
+          createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : null,
+        };
+      }),
+      nextCursor: snapshot.size === pageSize ? snapshot.docs.at(-1)?.id ?? null : null,
+    };
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    console.error('Organisation forum directory query failed.');
+    throw new HttpsError('internal', 'The forum directory is temporarily unavailable.');
+  }
+});
+
+export const createOrganizationForum = onCall({ region: REGION }, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in before creating a forum.');
+  const organizationDocId = request.data?.organizationDocId;
+  if (typeof organizationDocId !== 'string' || !organizationDocId.trim()) {
+    throw new HttpsError('invalid-argument', 'An organisation is required.');
+  }
+  const parsed = forumCreateSchema.safeParse(request.data?.forum);
+  if (!parsed.success) {
+    throw new HttpsError('invalid-argument', 'Forum details are invalid.', parsed.error.flatten());
+  }
+  const input = parsed.data;
+  const { organizationRef } = await requireOrganizationRole(
+    request.auth.uid, organizationDocId, ['organization_admin', 'field_coordinator'],
+  );
+  const forumRef = organizationRef.collection('forums').doc();
+  const auditRef = organizationRef.collection('auditLogs').doc();
+  const now = FieldValue.serverTimestamp();
+  try {
+    await db.runTransaction(async (transaction) => {
+      transaction.create(forumRef, {
+        ...cleanUndefined(input as unknown as Record<string, unknown>),
+        forumId: forumRef.id,
+        organizationDocId,
+        createdByUid: request.auth!.uid,
+        createdAt: now,
+        updatedAt: now,
+      });
+      transaction.create(auditRef, {
+        actorUid: request.auth!.uid,
+        action: 'forum.created',
+        entityType: 'forum',
+        entityId: forumRef.id,
+        organizationDocId,
+        summary: 'Forum created: ' + input.title,
+        createdAt: now,
+      });
+    });
+    return { success: true, forumId: forumRef.id };
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    console.error('Organisation forum creation failed.');
+    throw new HttpsError('internal', 'The forum could not be created.');
+  }
+});
+
 /**
  * Authenticated backend connectivity check.
  */
