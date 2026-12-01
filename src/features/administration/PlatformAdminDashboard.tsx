@@ -73,7 +73,7 @@ const readinessItems = [
   },
   {
     title: 'Platform administrator access',
-    description: 'Server-issued custom claim and one-time bootstrap flow are implemented through the Cloudflare zero-Blaze platform API; encrypted service credentials must be configured before activation.',
+    description: 'Cloudflare verifies the nominated owner email against the signed Firebase ID token; no Google service-account key or Firebase custom claim is required for the first platform administrator.',
     state: 'Backend activation pending',
     tone: 'pending',
     icon: LockKeyhole,
@@ -189,7 +189,7 @@ export function PlatformAdminDashboard() {
         {loadError && (
           <div className="notice notice-warning platform-load-notice" role="status">
             <Activity size={17} />
-            <span>Live platform metrics are unavailable. Confirm that the platform overview callable function is deployed and try again. No sample figures are being displayed.</span>
+            <span>Live platform metrics are unavailable. Confirm the keyless platform API and owner-email Firestore read rules are configured. No sample figures are being displayed.</span>
           </div>
         )}
 
