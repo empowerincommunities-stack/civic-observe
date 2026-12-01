@@ -242,3 +242,33 @@
     transition: none;
   }
 }
+
+
+/* Platform Super Admin workspace */
+.platform-security-banner { display:flex; align-items:center; gap:15px; padding:17px 19px; background:#eef7f5; border:1px solid #d7ebe7; border-radius:9px; }
+.platform-security-icon { width:42px; height:42px; flex:0 0 42px; display:grid; place-items:center; border-radius:9px; color:#167d75; background:#dcefeb; }
+.platform-security-banner strong { display:block; color:var(--navy); font-size:12px; }
+.platform-security-banner p { margin:4px 0 0; max-width:760px; color:#64798a; font-size:11px; line-height:1.6; }
+.platform-status-pill { margin-left:auto; white-space:nowrap; padding:6px 9px; border-radius:20px; color:#167d75; background:#dcefeb; font-size:10px; font-weight:700; }
+.platform-section-heading h2 { margin:0 0 5px; color:var(--navy); font:700 16px Manrope,sans-serif; }
+.platform-section-heading p { margin:0; color:var(--muted); font-size:11px; }
+.platform-module-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px; }
+.platform-module-card { position:relative; min-height:190px; padding:19px; border:1px solid var(--border); border-radius:9px; background:#fff; }
+.platform-module-icon { width:37px; height:37px; display:grid; place-items:center; color:#21877e; background:#eaf5f3; border-radius:8px; }
+.platform-module-status { position:absolute; top:22px; right:17px; color:#8492a1; font-size:9px; font-weight:600; }
+.platform-module-card h3 { margin:16px 0 6px; color:var(--navy); font:700 13px Manrope,sans-serif; }
+.platform-module-card p { min-height:34px; margin:0; color:#718094; font-size:10px; line-height:1.6; }
+.platform-module-link { display:inline-flex; align-items:center; gap:7px; margin-top:14px; color:#167d75; font-size:10px; font-weight:700; }
+.platform-next-steps ul { display:grid; gap:0; margin:14px 0 0; padding:0; list-style:none; }
+.platform-next-steps li { display:flex; align-items:flex-start; gap:12px; padding:13px 0; border-top:1px solid #eff2f5; }
+.check-mark,.check-pending { width:22px; height:22px; flex:0 0 22px; display:grid; place-items:center; border-radius:50%; font-size:11px; font-weight:700; }
+.check-mark { color:#167d75; background:#e5f3ef; }
+.check-pending { color:#8b98a7; background:#f0f3f6; }
+.platform-next-steps li strong,.platform-next-steps li small { display:block; }
+.platform-next-steps li strong { color:#40546a; font-size:11px; }
+.platform-next-steps li small { margin-top:4px; color:#8794a2; font-size:10px; line-height:1.6; }
+@media (max-width:680px) {
+  .platform-module-grid { grid-template-columns:1fr; }
+  .platform-security-banner { align-items:flex-start; flex-wrap:wrap; }
+  .platform-status-pill { margin-left:57px; }
+}
