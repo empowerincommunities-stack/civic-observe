@@ -482,6 +482,83 @@ export const getPlatformOverview = onCall(
 );
 
 
+
+/**
+ * Returns a bounded directory of provisioned user profiles for the
+ * Platform Super Admin. Authentication credentials and custom claims are
+ * deliberately excluded from the response.
+ */
+export const listPlatformUsers = onCall({ region: REGION }, async (request) => {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'Sign in before viewing platform users.');
+  }
+  if (!hasPlatformSuperAdminClaim(request.auth.token)) {
+    throw new HttpsError('permission-denied', 'Platform administrator access is required.');
+  }
+
+  const requestedPageSize = Number(request.data?.pageSize);
+  const pageSize = Number.isInteger(requestedPageSize)
+    ? Math.min(Math.max(requestedPageSize, 1), 100)
+    : 50;
+  const cursor = typeof request.data?.cursor === 'string'
+    ? request.data.cursor
+    : null;
+
+  try {
+    let query = db.collection('users')
+      .orderBy('createdAt', 'desc')
+      .limit(pageSize);
+
+    if (cursor) {
+      const cursorSnapshot = await db.collection('users').doc(cursor).get();
+      if (!cursorSnapshot.exists) {
+        throw new HttpsError('invalid-argument', 'The user directory cursor is invalid.');
+      }
+      query = query.startAfter(cursorSnapshot);
+    }
+
+    const snapshot = await query.get();
+    const users = snapshot.docs.map((document) => {
+      const data = document.data();
+      const memberships = Array.isArray(data.memberships)
+        ? data.memberships.slice(0, 50).flatMap((entry: unknown) => {
+          if (!entry || typeof entry !== 'object') return [];
+          const item = entry as Record<string, unknown>;
+          return [{
+            organizationDocId: typeof item.organizationDocId === 'string' ? item.organizationDocId : '',
+            organizationId: typeof item.organizationId === 'string' ? item.organizationId : '',
+            organizationName: typeof item.organizationName === 'string' ? item.organizationName : '',
+            role: typeof item.role === 'string' ? item.role : 'unknown',
+            status: typeof item.status === 'string' ? item.status : 'unknown',
+          }];
+        })
+        : [];
+      const createdAt = data.createdAt;
+      const updatedAt = data.updatedAt;
+      return {
+        uid: document.id,
+        displayName: typeof data.displayName === 'string' ? data.displayName : '',
+        email: typeof data.email === 'string' ? data.email : '',
+        memberships,
+        createdAt: createdAt instanceof Timestamp ? createdAt.toDate().toISOString() : null,
+        updatedAt: updatedAt instanceof Timestamp ? updatedAt.toDate().toISOString() : null,
+      };
+    });
+
+    return {
+      users,
+      nextCursor: snapshot.size === pageSize
+        ? snapshot.docs[snapshot.docs.length - 1]?.id ?? null
+        : null,
+      generatedAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    console.error('Platform user directory query failed.');
+    throw new HttpsError('internal', 'The platform user directory is temporarily unavailable.');
+  }
+});
+
 const forumCreateSchema = z.object({
   title: z.string().trim().min(3).max(180),
   publicBody: z.string().trim().min(2).max(180),
