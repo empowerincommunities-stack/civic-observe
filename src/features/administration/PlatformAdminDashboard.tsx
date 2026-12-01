@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Activity,
   ArrowRight,
@@ -101,30 +101,6 @@ export function PlatformAdminDashboard() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
-
-  const loadOverview = useCallback(async () => {
-    if (!functions) {
-      setLoadError(true)
-      setLoading(false)
-      return
-    }
-
-    setLoading(true)
-    setLoadError(false)
-
-    try {
-      const getOverview = httpsCallable<void, PlatformOverviewResponse>(
-        functions,
-        'getPlatformOverview',
-      )
-      const result = await getOverview()
-      setOverview(result.data)
-    } catch {
-      setLoadError(true)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
 
   useEffect(() => {
     let active = true
