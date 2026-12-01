@@ -24,4 +24,5 @@ export interface UserProfile {
   displayName: string
   email: string
   memberships: OrganizationMembership[]
+  platformRole?: 'platform_super_admin'
 }
