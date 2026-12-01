@@ -1,0 +1,28 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function membershipPath(orgId) {
+      return /databases/(default)/documents/organizations/$(orgId)/memberships/$(request.auth.uid);
+    }
+
+    function hasActiveMembership(orgId) {
+      return signedIn()
+        && firestore.exists(membershipPath(orgId))
+        && firestore.get(membershipPath(orgId)).data.status == 'active';
+    }
+
+    match /organizations/{orgId}/{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

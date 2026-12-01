@@ -1,0 +1,163 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isPlatformAdmin() {
+      return signedIn()
+        && request.auth.token.get('platformSuperAdmin', false) == true;
+    }
+
+    function organizationPath(orgId) {
+      return /databases/$(database)/documents/organizations/$(orgId);
+    }
+
+    function membershipPath(orgId) {
+      return /databases/$(database)/documents/organizations/$(orgId)/memberships/$(request.auth.uid);
+    }
+
+    function hasValidOrganizationLicense(orgId) {
+      return exists(organizationPath(orgId))
+        && get(organizationPath(orgId)).data.status == 'active'
+        && get(organizationPath(orgId)).data.licenseStatus == 'active'
+        && request.time >= get(organizationPath(orgId)).data.licenseStartsAt
+        && request.time <= get(organizationPath(orgId)).data.licenseEndsAt;
+    }
+
+    function hasActiveMembership(orgId) {
+      return signedIn()
+        && exists(membershipPath(orgId))
+        && get(membershipPath(orgId)).data.status == 'active'
+        && hasValidOrganizationLicense(orgId);
+    }
+
+    function hasOrgRole(orgId, roles) {
+      return isPlatformAdmin()
+        || (
+          hasActiveMembership(orgId)
+          && get(membershipPath(orgId)).data.role in roles
+        );
+    }
+
+    function canReadOrgData(orgId) {
+      return hasOrgRole(orgId, [
+        'organization_admin',
+        'field_coordinator',
+        'lead_observer',
+        'field_observer',
+        'reporting_analyst',
+        'read_only_reviewer'
+      ]);
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    match /platform/{documentId} {
+      allow read, write: if isPlatformAdmin();
+    }
+
+    match /organizations/{orgId} {
+      allow get: if isPlatformAdmin() || hasActiveMembership(orgId);
+      allow list, create, update, delete: if false;
+
+      match /memberships/{uid} {
+        allow get: if isPlatformAdmin()
+          || (signedIn() && request.auth.uid == uid)
+          || hasOrgRole(orgId, ['organization_admin']);
+
+        allow list: if hasOrgRole(orgId, ['organization_admin']);
+        allow write: if false;
+      }
+
+      match /licences/{licenseId} {
+        allow read: if hasOrgRole(orgId, ['organization_admin']);
+        allow write: if false;
+      }
+
+      match /observers/{observerId} {
+        allow read: if canReadOrgData(orgId);
+        allow write: if false;
+      }
+
+      match /forums/{forumId} {
+        allow read: if canReadOrgData(orgId);
+        allow write: if false;
+
+        match /assignments/{assignmentId} {
+          allow read: if canReadOrgData(orgId);
+          allow write: if false;
+        }
+      }
+
+      match /assignments/{assignmentId} {
+        allow read: if canReadOrgData(orgId);
+        allow write: if false;
+      }
+
+      match /observations/{observationId} {
+        allow read: if hasOrgRole(orgId, [
+          'organization_admin',
+          'field_coordinator',
+          'lead_observer',
+          'reporting_analyst',
+          'read_only_reviewer'
+        ]);
+        allow write: if false;
+      }
+
+      match /evidence/{evidenceId} {
+        allow read: if hasOrgRole(orgId, [
+          'organization_admin',
+          'field_coordinator',
+          'lead_observer',
+          'reporting_analyst',
+          'read_only_reviewer'
+        ]);
+        allow write: if false;
+      }
+
+      match /reviews/{reviewId} {
+        allow read: if hasOrgRole(orgId, [
+          'organization_admin',
+          'field_coordinator',
+          'read_only_reviewer'
+        ]);
+        allow write: if false;
+      }
+
+      match /commitments/{commitmentId} {
+        allow read: if canReadOrgData(orgId);
+        allow write: if false;
+      }
+
+      match /reports/{reportId} {
+        allow read: if hasOrgRole(orgId, [
+          'organization_admin',
+          'field_coordinator',
+          'reporting_analyst',
+          'read_only_reviewer'
+        ]);
+        allow write: if false;
+      }
+
+      match /auditLogs/{auditId} {
+        allow read: if hasOrgRole(orgId, [
+          'organization_admin',
+          'read_only_reviewer'
+        ]);
+        allow write: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
