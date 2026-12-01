@@ -44,3 +44,17 @@ test('rejects malformed or unknown lock states', () => {
 test('requires an administrator UID', () => {
   assert.throws(() => getBootstrapLockAction(null, ''), /UID is required/);
 });
+
+test('allows the nominated administrator to repair a missing claim after database completion', () => {
+  assert.equal(
+    getBootstrapLockAction({ uid: 'admin-uid', status: 'completed' }, 'admin-uid', false),
+    'repair-claim',
+  );
+});
+
+test('does not allow another account to repair a completed bootstrap claim', () => {
+  assert.throws(
+    () => getBootstrapLockAction({ uid: 'admin-uid', status: 'completed' }, 'other-uid', false),
+    /another account/,
+  );
+});
