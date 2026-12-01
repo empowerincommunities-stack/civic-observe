@@ -15,9 +15,8 @@ import {
   signInWithRedirect,
   signOut as firebaseSignOut,
 } from 'firebase/auth'
-import { httpsCallable } from 'firebase/functions'
 import { doc, getDoc } from 'firebase/firestore'
-import { auth, db, firebaseConfigured, functions } from '../../lib/firebase/client'
+import { auth, db, firebaseConfigured } from '../../lib/firebase/client'
 import type { OrganizationMembership, UserProfile } from '../../types/auth'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './AuthContext'
 import { resolveAuthStatus } from './authState'
@@ -31,7 +30,6 @@ function firebaseErrorCode(error: unknown): string {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const firebaseAuth = auth
   const firestore = db
-  const cloudFunctions = functions
 
   const [user, setUser] = useState<AuthContextValue['user']>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
@@ -146,19 +144,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const bootstrapPlatformAdmin = useCallback(
     async (bootstrapToken: string) => {
-      if (!firebaseAuth?.currentUser || !cloudFunctions) {
+      if (!firebaseAuth?.currentUser) {
         throw new Error('Sign in before activating platform administrator access.')
       }
 
-      const bootstrap = httpsCallable<
-        { bootstrapToken: string },
-        { success: boolean; platformSuperAdmin: boolean }
-      >(cloudFunctions, 'bootstrapFirstPlatformAdmin')
-
-      await bootstrap({ bootstrapToken })
+      // Cloudflare Pages Functions provide the zero-Blaze trusted backend.
+      // The Firebase ID token is verified server-side; no admin privilege is
+      // ever assigned by the browser.
+      const idToken = await firebaseAuth.currentUser.getIdToken()
+      const response = await fetch('/api/platform/bootstrap', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${idToken}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ bootstrapToken }),
+      })
+      const result = await response.json() as { error?: string; success?: boolean }
+      if (!response.ok || result.success !== true) {
+        throw new Error(result.error || 'Platform administrator activation failed.')
+      }
       await firebaseAuth.currentUser.getIdToken(true)
     },
-    [firebaseAuth, cloudFunctions],
+    [firebaseAuth],
   )
 
   const signOut = useCallback(async () => {
