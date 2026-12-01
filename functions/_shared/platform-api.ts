@@ -1,8 +1,11 @@
 export interface PlatformEnvironment {
-  FIREBASE_PROJECT_ID: string;
-  PLATFORM_ADMIN_BOOTSTRAP_EMAIL: string;
+  FIREBASE_PROJECT_ID?: string;
+  PLATFORM_ADMIN_BOOTSTRAP_EMAIL?: string;
   APP_ORIGIN?: string;
 }
+
+const DEFAULT_FIREBASE_PROJECT_ID = 'civic-observer';
+const DEFAULT_PLATFORM_ADMIN_EMAIL = 'empoweringcommunities@gmail.com';
 
 let cachedKeys: { keys: JsonWebKey[]; expiresAt: number } | null = null;
 
@@ -78,7 +81,7 @@ function bearerToken(request: Request): string {
 async function authenticate(request: Request, env: PlatformEnvironment): Promise<{ claims: Record<string, unknown>; idToken: string }> {
   const idToken = bearerToken(request);
   if (!idToken) throw new Error('Sign in is required.');
-  const claims = await verifyFirebaseIdToken(idToken, env.FIREBASE_PROJECT_ID);
+  const claims = await verifyFirebaseIdToken(idToken, env.FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_PROJECT_ID);
   return { claims, idToken };
 }
 
@@ -88,7 +91,7 @@ async function authenticate(request: Request, env: PlatformEnvironment): Promise
  */
 function isPlatformAdmin(claims: Record<string, unknown>, env: PlatformEnvironment): boolean {
   if (claims.platformSuperAdmin === true) return true;
-  const nominatedEmail = (env.PLATFORM_ADMIN_BOOTSTRAP_EMAIL || '').trim().toLowerCase();
+  const nominatedEmail = (env.PLATFORM_ADMIN_BOOTSTRAP_EMAIL || DEFAULT_PLATFORM_ADMIN_EMAIL).trim().toLowerCase();
   const tokenEmail = typeof claims.email === 'string' ? claims.email.trim().toLowerCase() : '';
   return Boolean(nominatedEmail)
     && tokenEmail === nominatedEmail
@@ -163,6 +166,7 @@ export async function getPlatformOverview(request: Request, env: PlatformEnviron
   try {
     const { claims, idToken } = await authenticate(request, env);
     if (!isPlatformAdmin(claims, env)) return json({ error: 'Platform administrator access is required.' }, 403);
+    const projectId = env.FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_PROJECT_ID;
     const activeFilter = {
       fieldFilter: {
         field: { fieldPath: 'status' },
@@ -171,11 +175,11 @@ export async function getPlatformOverview(request: Request, env: PlatformEnviron
       },
     };
     const [organizations, activeOrganizations, userProfiles, platformAuditEvents, recentActivity] = await Promise.all([
-      aggregateCount(env.FIREBASE_PROJECT_ID, idToken, 'organizations'),
+      aggregateCount(projectId, idToken, 'organizations'),
       aggregateCount(env.FIREBASE_PROJECT_ID, idToken, 'organizations', activeFilter),
       aggregateCount(env.FIREBASE_PROJECT_ID, idToken, 'users'),
       aggregateCount(env.FIREBASE_PROJECT_ID, idToken, 'platformAuditLogs'),
-      recentAudit(env.FIREBASE_PROJECT_ID, idToken),
+      recentAudit(projectId, idToken),
     ]);
     return json({
       generatedAt: new Date().toISOString(),
