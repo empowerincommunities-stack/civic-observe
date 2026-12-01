@@ -35,24 +35,24 @@ interface PlatformOverviewResponse {
 const platformModules = [
   {
     title: 'Organisation registry',
-    description: 'Register participating institutions, maintain organisation records and administer licences.',
+    description: 'Register participating institutions and administer licences. The zero-Blaze API migration is not yet complete.',
     path: '/app/organizations',
     icon: Building2,
-    status: 'Live directory',
+    status: 'Backend migration pending',
   },
   {
     title: 'Users & access',
-    description: 'Manage platform identities, organisation administrators, invitations and role assignments.',
+    description: 'Manage platform identities and role assignments. The zero-Blaze API migration is not yet complete.',
     path: '/app/users',
     icon: Users,
     status: 'Live directory',
   },
   {
     title: 'Platform audit trail',
-    description: 'Inspect privileged actions, provisioning events and administrative accountability records.',
+    description: 'Inspect privileged actions and accountability records. The zero-Blaze API migration is not yet complete.',
     path: '/app/audit',
     icon: ClipboardList,
-    status: 'Audit foundation',
+    status: 'Read-only API pending',
   },
   {
     title: 'Security & configuration',
