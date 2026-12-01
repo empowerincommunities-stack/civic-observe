@@ -21,7 +21,7 @@ export function SignInPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  if (status === 'ready') return <Navigate to="/app" replace />
+  if (status === 'ready' || status === 'platform_admin') return <Navigate to="/app" replace />
 
   async function handleEmailSignIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
