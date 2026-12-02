@@ -196,10 +196,9 @@ export function SignInPage() {
 
 export function AccessPendingPage() {
   const { status, error, signOut, user } = useAuth()
+  const isNominatedOwner = user?.email?.trim().toLowerCase() === 'empoweringcommunities@gmail.com'
   const isPlatformSetupIssue = Boolean(
-    user?.emailVerified
-      && user.email?.toLowerCase() === 'empoweringcommunities@gmail.com'
-      && status !== 'platform_admin',
+    isNominatedOwner && status !== 'platform_admin',
   )
 
   return (
@@ -224,7 +223,7 @@ export function AccessPendingPage() {
         {isPlatformSetupIssue && (
           <div className="notice notice-warning">
             <AlertCircle size={18} />
-            <span>The platform owner email must be configured in the Cloudflare Preview environment, and the matching Firestore security rules must be published before the Super Admin dashboard can open.</span>
+            <span>Owner account diagnostics: {user?.email ?? 'email unavailable'} · Firebase email verified: {user?.emailVerified ? 'yes' : 'no'} · Access state: {status}. If the API rejected the ID token, the reason is shown above. The branch already contains verified-owner Firestore rules; the live Firebase rules must match them.</span>
           </div>
         )}
         <button className="primary-button" onClick={() => void signOut()}>
