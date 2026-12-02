@@ -73,10 +73,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           getIdTokenResult(firebaseUser),
           fetch('/api/platform/access', {
             headers: { authorization: `Bearer ${idToken}` },
-          }).then(async (response) => response.ok
-            ? await response.json() as { platformAdmin?: boolean }
-            : { platformAdmin: false })
-            .catch(() => ({ platformAdmin: false })),
+          }).then(async (response) => {
+            const result = await response.json() as { platformAdmin?: boolean; reason?: string };
+            return { ...result, httpStatus: response.status };
+          }).catch(() => ({
+            platformAdmin: false,
+            reason: 'platform_access_endpoint_unreachable',
+            httpStatus: 0,
+          })),
         ])
 
         if (!active || requestVersion !== authStateVersion) return
@@ -89,9 +93,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // before reading the organisation profile so Firestore profile rules or
         // a missing membership cannot block the nominated platform owner.
         if (platformSuperAdmin) {
+          setError(null)
           setProfile(null)
           setStatus('platform_admin')
           return
+        }
+
+        if (platformAccess.reason) {
+          setError(`Platform access check: ${platformAccess.reason} (HTTP ${platformAccess.httpStatus ?? 'unknown'}).`)
         }
 
         const profileSnapshot = await getDoc(doc(firestore, 'users', firebaseUser.uid))
