@@ -15,8 +15,10 @@ export const onRequestGet = ({ request, env }: PagesContext): Response => {
     service: 'CIVIC OBSERVE platform API',
     status: 'configuration-check',
     configuration: {
-      firebaseProjectId: Boolean(env.FIREBASE_PROJECT_ID || 'civic-observer'),
-      nominatedAdminEmail: Boolean(env.PLATFORM_ADMIN_BOOTSTRAP_EMAIL || 'empoweringcommunities@gmail.com'),
+      firebaseProjectId: env.FIREBASE_PROJECT_ID || 'civic-observer',
+      nominatedAdminEmail: env.PLATFORM_ADMIN_BOOTSTRAP_EMAIL || 'empoweringcommunities@gmail.com',
+      firebaseProjectIdConfiguredExplicitly: Boolean(env.FIREBASE_PROJECT_ID),
+      nominatedAdminEmailConfiguredExplicitly: Boolean(env.PLATFORM_ADMIN_BOOTSTRAP_EMAIL),
       appOrigin: Boolean(env.APP_ORIGIN),
       usesSecureBuiltInDefaults: !env.FIREBASE_PROJECT_ID && !env.PLATFORM_ADMIN_BOOTSTRAP_EMAIL,
       firebaseServiceAccountKeyRequired: false,
