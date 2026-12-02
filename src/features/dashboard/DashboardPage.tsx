@@ -13,6 +13,7 @@ import {
 } from 'firebase/firestore'
 import { db } from '../../lib/firebase/client'
 import { useAuth } from '../authentication/useAuth'
+import { PlatformAdminDashboard } from '../administration/PlatformAdminDashboard'
 
 interface DashboardCounts {
   forums: number
@@ -21,7 +22,7 @@ interface DashboardCounts {
 }
 
 export function DashboardPage() {
-  const { membership, profile } = useAuth()
+  const { membership, profile, status } = useAuth()
   const [counts, setCounts] = useState<DashboardCounts | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -66,6 +67,8 @@ export function DashboardPage() {
       active = false
     }
   }, [membership?.organizationDocId])
+
+  if (status === 'platform_admin') return <PlatformAdminDashboard />
 
   const firstName =
     profile?.displayName?.split(' ')[0] || 'there'

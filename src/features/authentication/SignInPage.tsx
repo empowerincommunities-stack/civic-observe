@@ -21,7 +21,11 @@ export function SignInPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  if (status === 'ready') return <Navigate to="/app" replace />
+  // Any authenticated state belongs on the protected route: it will show the
+  // correct workspace or the access/activation screen for pending accounts.
+  if (!['unconfigured', 'loading', 'signed_out'].includes(status)) {
+    return <Navigate to="/app" replace />
+  }
 
   async function handleEmailSignIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -177,7 +181,7 @@ export function SignInPage() {
 
           <p className="auth-security">
             <LockKeyhole size={14} />
-            Your access is determined by your organization membership.
+            Your access is verified through platform permissions or an active organisation membership.
           </p>
 
           <p className="auth-legal">
@@ -191,7 +195,11 @@ export function SignInPage() {
 }
 
 export function AccessPendingPage() {
-  const { status, error, signOut } = useAuth()
+  const { status, error, signOut, user } = useAuth()
+  const isNominatedOwner = user?.email?.trim().toLowerCase() === 'empoweringcommunities@gmail.com'
+  const isPlatformSetupIssue = Boolean(
+    isNominatedOwner && status !== 'platform_admin',
+  )
 
   return (
     <main className="pending-page">
@@ -199,16 +207,25 @@ export function AccessPendingPage() {
         <div className="pending-icon"><LockKeyhole size={25} /></div>
         <span className="eyebrow">ACCESS CONTROL</span>
         <h1>
-          {status === 'no_profile'
-            ? 'Organization access not provisioned'
-            : status === 'error'
-              ? 'Access verification failed'
-              : 'Membership pending'}
+          {isPlatformSetupIssue
+            ? 'Platform administrator access not confirmed'
+            : status === 'no_profile'
+              ? 'Organisation access not provisioned'
+              : status === 'error'
+                ? 'Access verification failed'
+                : 'Membership pending'}
         </h1>
         <p>
-          {error ??
-            'Your account does not currently have an active organization membership. Contact your organization administrator.'}
+          {error ?? (isPlatformSetupIssue
+            ? 'Your sign-in is valid, but the preview has not yet confirmed the nominated platform-owner permission. This is a platform deployment issue, not a requirement to join an organisation.'
+            : 'Your account does not currently have an active organisation membership. Contact your organisation administrator.')}
         </p>
+        {isPlatformSetupIssue && (
+          <div className="notice notice-warning">
+            <AlertCircle size={18} />
+            <span>Owner account diagnostics: {user?.email ?? 'email unavailable'} · Firebase email verified: {user?.emailVerified ? 'yes' : 'no'} · Access state: {status}. If the API rejected the ID token, the reason is shown above. The branch already contains verified-owner Firestore rules; the live Firebase rules must match them.</span>
+          </div>
+        )}
         <button className="primary-button" onClick={() => void signOut()}>
           Sign out
         </button>

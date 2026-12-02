@@ -7,8 +7,9 @@
   },
   "scripts": {
     "build": "tsc",
-    "lint": "eslint src",
-    "clean": "rm -rf lib"
+    "lint": "npm --prefix .. run lint",
+    "clean": "rm -rf lib",
+    "test": "npm run build && node --test test/*.test.mjs"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",

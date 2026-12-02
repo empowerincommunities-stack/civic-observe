@@ -9,6 +9,7 @@ export type AuthStatus =
   | 'no_profile'
   | 'pending'
   | 'ready'
+  | 'platform_admin'
   | 'error'
 
 export interface AuthContextValue {

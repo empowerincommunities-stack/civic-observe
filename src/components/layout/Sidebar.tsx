@@ -1,5 +1,7 @@
 import {
   Activity,
+  Building2,
+  ScrollText,
   ClipboardCheck,
   ClipboardList,
   FileBarChart,
@@ -10,13 +12,14 @@ import {
   X,
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
+import { useAuth } from '../../features/authentication/useAuth'
 
 interface SidebarProps {
   mobileOpen: boolean
   onNavigate: () => void
 }
 
-const navigation = [
+const organizationNavigation = [
   { label: 'Overview', path: '/app', icon: LayoutDashboard, end: true },
   { label: 'Forums', path: '/app/forums', icon: MapPinned },
   { label: 'Assignments', path: '/app/assignments', icon: ClipboardList },
@@ -25,7 +28,17 @@ const navigation = [
   { label: 'Reports', path: '/app/reports', icon: FileBarChart },
 ]
 
+const platformNavigation = [
+  { label: 'Platform overview', path: '/app', icon: LayoutDashboard, end: true },
+  { label: 'Organisations', path: '/app/organizations', icon: Building2 },
+  { label: 'Users & access', path: '/app/users', icon: ClipboardList },
+  { label: 'Audit trail', path: '/app/audit', icon: ScrollText },
+]
+
 export function Sidebar({ mobileOpen, onNavigate }: SidebarProps) {
+  const { status } = useAuth()
+  const navigation = status === 'platform_admin' ? platformNavigation : organizationNavigation
+
   return (
     <aside className={`sidebar${mobileOpen ? ' sidebar-open' : ''}`}>
       <div className="sidebar-mobile-header">
@@ -44,11 +57,11 @@ export function Sidebar({ mobileOpen, onNavigate }: SidebarProps) {
         <div className="brand-symbol"><Activity size={22} /></div>
         <div>
           <strong>CIVIC OBSERVE</strong>
-          <span>FIELD INTELLIGENCE</span>
+          <span>{status === 'platform_admin' ? 'PLATFORM OPERATIONS' : 'FIELD INTELLIGENCE'}</span>
         </div>
       </div>
 
-      <div className="nav-caption">WORKSPACE</div>
+      <div className="nav-caption">{status === 'platform_admin' ? 'PLATFORM CONTROL' : 'WORKSPACE'}</div>
 
       <nav className="side-nav" id="primary-navigation">
         {navigation.map(({ label, path, icon: Icon, end }) => (

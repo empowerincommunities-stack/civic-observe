@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "firebase emulators:exec --only firestore \"vitest run\"",
-    "test:unit": "vitest run src/features/administration",
+    "test:unit": "vitest run src/features/administration src/features/authentication",
     "test:security": "firebase emulators:exec --only firestore \"vitest run tests/security/firestore.rules.test.ts\""
   },
   "dependencies": {

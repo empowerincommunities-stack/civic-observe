@@ -24,6 +24,7 @@ dist-ssr
 *.sw?
 .env.local
 .env
+.env.civic-observer
 
 # Firebase Cloud Functions generated files
 functions/node_modules/

@@ -274,6 +274,112 @@ describe('CIVIC OBSERVE Firestore tenant security', () => {
     );
   });
 
+  it('allows the verified owner-nominated email to read platform records without a custom claim or organisation membership', async () => {
+    const db = testEnv.authenticatedContext('owner-admin', {
+      email: 'empoweringcommunities@gmail.com',
+      email_verified: true,
+    }).firestore();
+
+    await assertSucceeds(getDoc(doc(db, 'platform/platformSettings')));
+  });
+
+  it('allows the verified owner-nominated email to list platform overview collections', async () => {
+    const db = testEnv.authenticatedContext('owner-admin', {
+      email: 'empoweringcommunities@gmail.com',
+      email_verified: true,
+    }).firestore();
+
+    await assertSucceeds(getDocs(collection(db, 'organizations')));
+    await assertSucceeds(getDocs(collection(db, 'users')));
+    await assertSucceeds(getDocs(collection(db, 'platformAuditLogs')));
+  });
+
+  it('does not grant platform access to an unverified owner email', async () => {
+    const db = testEnv.authenticatedContext('unverified-owner', {
+      email: 'empoweringcommunities@gmail.com',
+      email_verified: false,
+    }).firestore();
+
+    await assertFails(getDoc(doc(db, 'platform/platformSettings')));
+  });
+
+  it('allows a platform administrator without organisation membership to read platform records', async () => {
+    const db = testEnv.authenticatedContext('platform-admin', {
+      platformSuperAdmin: true,
+    }).firestore();
+
+    await assertSucceeds(getDoc(doc(db, 'platform/platformSettings')));
+  });
+
+  it('allows a platform administrator without organisation membership to read organisation records', async () => {
+    const db = testEnv.authenticatedContext('platform-admin', {
+      platformSuperAdmin: true,
+    }).firestore();
+
+    await assertSucceeds(
+      getDoc(doc(db, 'organizations/org-a/forums/forum-1')),
+    );
+  });
+
+  it('blocks ordinary authenticated users from reading platform records', async () => {
+    const db = testEnv.authenticatedContext('ordinary-user').firestore();
+
+    await assertFails(getDoc(doc(db, 'platform/platformSettings')));
+  });
+
+  it('allows a user to read their own profile without granting profile writes', async () => {
+    const db = testEnv.authenticatedContext('profile-user').firestore();
+
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'users/profile-user'), {
+        uid: 'profile-user',
+        memberships: [],
+      });
+    });
+
+    await assertSucceeds(getDoc(doc(db, 'users/profile-user')));
+    await assertFails(setDoc(doc(db, 'users/profile-user'), {
+      uid: 'profile-user',
+      platformRole: 'platform_super_admin',
+    }));
+  });
+
+  it('blocks organisation members from writing audit events directly', async () => {
+    const db = testEnv.authenticatedContext('admin-1').firestore();
+
+    await assertFails(
+      setDoc(doc(db, 'organizations/org-a/auditLogs/forged-event'), {
+        actorUid: 'admin-1',
+        action: 'organization.membership_assigned',
+      }),
+    );
+  });
+
+  it('blocks platform administrators from writing membership records through the browser', async () => {
+    const db = testEnv.authenticatedContext('platform-admin', {
+      platformSuperAdmin: true,
+    }).firestore();
+
+    await assertFails(
+      setDoc(doc(db, 'organizations/org-a/memberships/new-user'), {
+        uid: 'new-user',
+        status: 'active',
+        role: 'organization_admin',
+      }),
+    );
+  });
+
+  it('blocks ordinary users from writing platform audit events', async () => {
+    const db = testEnv.authenticatedContext('ordinary-user').firestore();
+
+    await assertFails(
+      setDoc(doc(db, 'platformAuditLogs/forged-event'), {
+        actorUid: 'ordinary-user',
+        action: 'platform.first_admin_bootstrapped',
+      }),
+    );
+  });
+
   it('blocks unauthorised collection listing', async () => {
     const db = testEnv.unauthenticatedContext().firestore();
 

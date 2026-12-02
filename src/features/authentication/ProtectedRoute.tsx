@@ -18,7 +18,9 @@ export function ProtectedRoute() {
     return <Navigate to="/sign-in" replace />
   }
 
-  if (status !== 'ready') return <AccessPendingPage />
+  if (status !== 'ready' && status !== 'platform_admin') {
+    return <AccessPendingPage />
+  }
 
   return <Outlet />
 }
