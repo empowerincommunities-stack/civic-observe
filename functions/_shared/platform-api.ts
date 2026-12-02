@@ -104,10 +104,34 @@ export async function getPlatformAccess(request: Request, env: PlatformEnvironme
   if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
   try {
     const { claims } = await authenticate(request, env);
-    return json({ platformAdmin: isPlatformAdmin(claims, env) });
+    const platformAdmin = isPlatformAdmin(claims, env);
+    const nominatedEmail = (env.PLATFORM_ADMIN_BOOTSTRAP_EMAIL || DEFAULT_PLATFORM_ADMIN_EMAIL).trim().toLowerCase();
+    const tokenEmail = typeof claims.email === 'string' ? claims.email.trim().toLowerCase() : '';
+    const reason = claims.platformSuperAdmin === true
+      ? 'custom_platform_admin_claim'
+      : platformAdmin
+        ? 'verified_nominated_owner'
+        : claims.email_verified !== true
+          ? 'firebase_email_not_verified'
+          : tokenEmail !== nominatedEmail
+            ? 'firebase_email_does_not_match_nominated_owner'
+            : 'platform_access_not_granted';
+    return json({ platformAdmin, reason });
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
-    return json({ error: message.includes('Sign in') ? message : 'Identity verification failed.' }, 401);
+    const reason = message.includes('Sign in')
+      ? 'missing_bearer_token'
+      : message.includes('claims are invalid')
+        ? 'firebase_project_or_token_claim_mismatch'
+        : message.includes('keys are unavailable')
+          ? 'firebase_verification_keys_unavailable'
+          : message.includes('key was not found')
+            ? 'firebase_signing_key_not_found'
+            : 'firebase_identity_token_verification_failed';
+    return json({
+      error: message.includes('Sign in') ? message : 'Identity verification failed.',
+      reason,
+    }, 401);
   }
 }
 
